@@ -1,25 +1,45 @@
 name: ${plugin_name}
 version: '${plugin_version}'
 main: com.mcserver.mcguard.McGuardPlugin
+# Minimum API. The same jar runs on 1.20 -> 26.x.
 api-version: '1.20'
-# Declares that McGuard is safe under Folia's regionised threading model. On
-# non-Folia servers this key is simply ignored.
+# Safe under Folia's regionised threading; ignored by other servers.
 folia-supported: true
 author: ${plugin_author}
-description: Lightweight server-side anticheat - 13 event-based checks with lag compensation. Runs on Spigot, Paper, Purpur, Folia and hybrids.
-website: https://modrinth.com/plugin/mcguard
+description: Server-side anticheat and anti-bot. Live movement, combat, x-ray and ESP detection, join-time hacked-client and cheat-mod scanning, live DDoS/bot-attack defence and 200+ commands. One jar for 1.20 - 26.x on Spigot, Paper, Purpur, Folia and forks.
+website: https://github.com/Me2329/mcguard
+# Optional: Bedrock players are recognised through Floodgate when it is installed.
+softdepend: [floodgate]
 
 commands:
   mcguard:
-    description: McGuard anticheat admin surface
-    usage: /mcguard <status|checks|vl|reset|exempt>
+    description: McGuard anticheat, anti-bot and moderation commands
+    usage: /<command> help
     aliases: [mcg, anticheat]
-    permission: mcguard.admin
+    permission: mcguard.use
 
 permissions:
-  mcguard.admin:
-    description: Use /mcguard commands and receive staff violation alerts
+  mcguard.use:
+    description: Base access to /mcguard. Grant single commands with mcguard.command.<path> (e.g. mcguard.command.player).
     default: op
+  mcguard.alerts:
+    description: Receive violation and client-scan alerts
+    default: op
+  mcguard.notify.attack:
+    description: Receive bot-attack / DDoS notifications
+    default: op
+  mcguard.staff:
+    description: Alerts plus every view command and player inspection
+    default: op
+    children:
+      mcguard.use: true
+      mcguard.alerts: true
+  mcguard.admin:
+    description: Every McGuard command, alerts and attack notifications
+    default: op
+    children:
+      mcguard.staff: true
+      mcguard.notify.attack: true
   mcguard.bypass:
-    description: Exempt the holder from every McGuard check
+    description: Exempt the holder from every check (only when applies-to.bypass-permission is false). Per check - mcguard.bypass.<check>
     default: false

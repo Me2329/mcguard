@@ -1,107 +1,843 @@
-# ============================================================================
-#  McGuard configuration
-#
-#  Every threshold is exposed. Tuning an anticheat against your own players is
-#  not optional - the defaults here are a starting point chosen to UNDER-flag.
-#  Watch /mcguard status after opening your server and tighten from there.
-#
-#  Reload after editing with:  /mcguard reload
-# ============================================================================
+# =============================================================================
+#  McGuard 2.0 - configuration
+# =============================================================================
+# Every value in this file can be changed in-game without a restart:
+#   /mcguard config set <path> <value>      e.g. /mcguard config set alerts.min-vl 8
+#   /mcguard check set <check> <param> <v>  e.g. /mcguard check set reach margin 0.3
+#   /mcguard applies to <target> <bool>     e.g. /mcguard applies to ops false
+# Booleans accept true/false, on/off, yes/no, enable/disable and common typos.
+# Durations accept 30s, 10m, 2h, 7d, 1w, 1mo, 1y or "perm".
+# Wiki: https://mcguard-source-wiki.netlify.app
 
-general:
-  # Master switch. false disables every check.
+# Managed by McGuard - do not change.
+config-version: 2
+
+# Master switch for every check (/mcguard enable | disable).
+enabled: true
+
+# observe  = detect and alert only, never cancel or punish (use while tuning)
+# balanced = cancel/set back cheating actions, punish at the configured VLs
+# strict   = tighter buffers, faster punishments
+# paranoid = tightest buffers; expect more false positives
+mode: balanced
+
+# Global tolerance: low | normal | high | extreme (higher = stricter).
+sensitivity: normal
+
+prefix: "&8[&bMcGuard&8] &7"
+debug: false
+
+# Worlds (case-insensitive names) where no check runs.
+disabled-worlds: []
+
+# -----------------------------------------------------------------------------
+# Who the checks apply to. true = checked, false = exempt.
+#   /mcguard applies to <target> <true|false|default> [check|all]
+# Per-check overrides live under checks.<check>.applies-to.
+# -----------------------------------------------------------------------------
+applies-to:
+  ops: true
+  staff: true
+  creative: false
+  spectator: false
+  adventure: true
+  survival: true
+  allow-flight: true
+  bedrock: true
+  # false = players with mcguard.bypass are exempt from everything
+  bypass-permission: false
+  # Per-player overrides: <name>: true|false  (/mcguard applies player <name> <bool>)
+  players: {}
+
+lag-compensation:
   enabled: true
-  # Append flags to plugins/McGuard/violations.log (CSV).
-  logToFile: true
-  # Send flag messages to online players with the mcguard.admin permission.
-  notifyStaff: true
-  # Skip all checks for creative and spectator mode.
-  exemptCreative: true
-  # Skip all checks for operators. Recommended while tuning.
-  exemptOps: true
-  # Ignore checks for this long after login, in ms (chunk load + spawn
-  # teleports look exactly like a speed/flight cheat).
-  joinGraceMs: 5000
-  # Ignore movement checks for this long after any teleport / world change, ms.
-  teleportGraceMs: 3000
+  # extra tolerance starts above this ping
+  ping-threshold-ms: 120
+  # movement/combat checks are skipped above this ping
+  max-ping-ms: 1000
+  # movement checks are relaxed while the server is below this TPS
+  tps-threshold: 17.0
 
-# Violation levels decay over time; punishment escalates by total VL.
+setbacks:
+  enabled: true
+  # NoFall: apply the damage the cheater avoided
+  nofall-damage: true
+  # never set a player back further than this many blocks
+  max-distance: 48.0
+  # Geyser/Floodgate players get extra movement tolerance
+  bedrock-lenient: true
+
+# Checks are paused for these many milliseconds after each event.
+grace:
+  join-ms: 5000
+  teleport-ms: 2500
+  world-change-ms: 4000
+  respawn-ms: 3000
+  velocity-ms: 1500
+  gamemode-ms: 2000
+
 violations:
-  # VL removed per second of clean play. Higher = more forgiving.
-  decayPerSecond: 0.25
-  # VL at which staff are notified.
-  warnThreshold: 10.0
-  # VL at which the player is kicked. 0 disables kicking.
-  kickThreshold: 35.0
-  # VL at which the player is banned. Requires banEnabled.
-  banThreshold: 100.0
-  # Allow McGuard to issue bans at banThreshold. If regulars accumulate VL
-  # during normal play, raise banThreshold or set this false until tuned.
-  banEnabled: true
+  decay-interval-seconds: 10
+  decay-per-second: 0.25
+  # flags kept per player for /mcguard history
+  history-size: 200
 
-movement:
-  speedEnabled: true
-  # Baseline max horizontal blocks per tick. Vanilla sprint-jump peaks ~0.36.
-  baseLimitPerTick: 0.42
-  # Multiplier on top of all legitimate modifiers (ice, speed, depth strider).
-  tolerance: 1.35
-  # Consecutive movements a player must stay OVER the limit before flagging.
-  # A single tick over is almost always lag, a jump apex, or knockback.
-  minViolationStreak: 4
-  flightEnabled: true
-  # Consecutive airborne moves without descending before flagging (~4s).
-  maxAirTicks: 80
-  noFallEnabled: true
-  invalidMoveEnabled: true
-  # Blocks moved in one tick that can only be a teleport. Legit pearls and
-  # portals are excluded via teleport grace.
-  maxDeltaPerTick: 10.0
+alerts:
+  enabled: true
+  # staff only see a check's alerts at or above this VL (per-staff: /mcguard alerts minvl)
+  min-vl: 5.0
+  cooldown-ms: 1500
+  sound: true
+  # click an alert to teleport to the player
+  clickable: true
+  console: true
+  # {player} {check} {category} {detail} {vl} {ping} {tps} {trust} {world}
+  format: "&c{player} &7failed &f{check} &8(&7{detail}&8) &7VL &c{vl} &8| &7ping {ping}ms &8| &7trust {trust}"
 
-combat:
-  reachEnabled: true
-  # Max attack distance in blocks. Vanilla is 3.0; 4.2 allows for latency.
-  maxSurvivalReach: 4.2
-  autoClickerEnabled: true
-  # Attacks per second above which a flag is raised. Skilled players reach 14-16.
-  maxCps: 20
-  # Minimum standard deviation between click intervals, ms. Humans are
-  # irregular; a macro is not. 0 disables rhythm analysis.
-  minDeviationMs: 8.0
-  killAuraEnabled: true
-  # Max angle in degrees between where the player looks and the entity they hit.
-  # 75 allows fast flicks + latency while still catching 360-degree auras.
-  maxHitAngle: 75.0
-  noSlowEnabled: true
+punishments:
+  # automatic kicks/bans from checks.<check>.punish (manual commands always work)
+  autokick: true
+  autoban: false
+  # broadcast automatic punishments to staff
+  announce: true
+  kick-message: "&cKicked by McGuard\n&7{check}"
+  ban-message: "&cBanned by McGuard\n&7Reason: &f{reason}\n&7Expires: &f{expires}"
+  default-ban-duration: 30d
+  # extra console commands run on every ban: {player} {uuid} {reason} {duration} {by} {ip}
+  commands-on-ban: []
+  # kick / ban when the sum of all VLs reaches this (0 = off)
+  total-vl-kick: 0.0
+  total-vl-ban: 0.0
 
-placement:
-  fastPlaceEnabled: true
-  # Max blocks placed per second before flagging. Fast scaffolding reaches 8-10.
-  maxPlacePerSecond: 12
+logging:
+  # plugins/McGuard/logs/<date>.log
+  file: true
+  # also print every flag to the console
+  console-flags: false
 
-latency:
-  timerEnabled: true
-  # Max ratio of client action rate to the expected 20 t/s. 1.12 allows for
-  # network jitter while catching timer x1.2+ cheats.
-  maxRate: 1.12
-  # Widen movement/combat tolerances for high-ping players. Strongly
-  # recommended: the single biggest source of false positives.
-  lagCompensation: true
-  # Ping in ms above which lag compensation kicks in.
-  pingThresholdMs: 120
+storage:
+  save-interval-seconds: 300
+  # player records unseen for longer are purged automatically (once a day)
+  retention-days: 90
 
-world:
-  fastBreakEnabled: true
-  # Fraction of the theoretical break time that must elapse. 0.6 = breaking in
-  # 60% of expected time is allowed. Approximate on Bukkit (see README).
-  tolerance: 0.6
-  nukerEnabled: true
-  # Blocks broken per second before flagging. Efficiency V on netherrack >20.
-  maxBlocksPerSecond: 30
-  xrayEnabled: true
-  # Minimum valuable ores mined before the ratio is judged.
-  minOreSample: 24
-  # Max fraction of mined blocks that may be valuable ore before flagging.
-  # Natural strip-mining sits near 0.02-0.05.
-  maxOreRatio: 0.20
-  # How many recent block-breaks form the rolling sample window per player.
-  sampleWindow: 800
+# Discord-compatible webhook (/mcguard webhook test).
+webhook:
+  enabled: false
+  url: ""
+  username: "McGuard"
+  min-vl: 15.0
+  events:
+    flags: true
+    punishments: true
+    attacks: true
+
+# -----------------------------------------------------------------------------
+# Anti-bot / DDoS protection (/mcguard attack, /mcguard firewall, /mcguard network)
+# -----------------------------------------------------------------------------
+network:
+  # auto = switch to attack mode when an attack is detected, on = always, off = never
+  attack-mode: auto
+  # joins in 10 seconds that start an attack
+  join-threshold: 12
+  # server-list pings in 10 seconds that start an attack
+  ping-threshold: 150
+  # logins from one address in 10 seconds before it is firewalled
+  per-ip-joins: 4
+  per-ip-block: 10m
+  # online accounts per address (0 = unlimited)
+  max-accounts-per-ip: 3
+  # seconds without attack traffic before attack mode ends
+  calm-seconds: 60
+  # players McGuard has seen before may still join during an attack
+  allow-known-during-attack: true
+  min-trust-during-attack: 30
+  # only known players can join (/mcguard lockdown)
+  lockdown: false
+  lockdown-message: "&cThe server is in lockdown.\n&7Only known players can join right now."
+  attack-message: "&cThe server is under attack.\n&7New players cannot join for a moment - try again in a minute."
+  # sudden ping rise for most online players = a live (D)DoS on the connection
+  ping-spike:
+    enabled: true
+    multiplier: 3.0
+    min-increase-ms: 150
+    min-players: 3
+  # Java regular expressions; an unknown player whose name fully matches is refused.
+  bot-name-patterns:
+    - '(?i)(mcstorm|mcdown|mcstresser|stresser|botattack|ddosbot)_?[0-9]{0,6}'
+    - '(?i)bot_?[0-9]{3,6}'
+
+# -----------------------------------------------------------------------------
+# Join-time client scan (/mcguard client, /mcguard signatures)
+# Hacked clients and cheat mods are recognised from their brand, plugin
+# channels, the translation-key probe and signatures.yml.
+# Actions: allow | info | watch | flag | kick | ban
+# -----------------------------------------------------------------------------
+client:
+  scan:
+    enabled: true
+    # wait this long after join before scanning
+    delay-ticks: 40
+    # rescan everyone every N minutes (0 = only on join)
+    rescan-minutes: 0
+  # Translation-key probe: a hidden sign shows keys only cheat mods translate.
+  # Needs a Paper-based server (Paper, Purpur, Folia, ...); skipped on plain Spigot.
+  probe:
+    enabled: true
+    keys-per-line: 3
+    max-rounds: 6
+    round-gap-ticks: 10
+    # the client stopped the probe (anti-detection mods)
+    on-blocked: watch
+    # the client answered but blanked known keys (spoofing)
+    on-shielded: watch
+    on-timeout: info
+  brand:
+    missing-action: info
+    max-length: 64
+    # brand changed mid-session or does not match the channels
+    spoof-action: flag
+  channels:
+    max: 256
+  # put players with a flagged client on the staff watchlist
+  auto-watch: true
+  kick-message: "&cDisallowed client modification: &f{name}\n&7Remove it to play on this server."
+  ban-duration: 30d
+  # Messages that disable features in clients that honour them (minimaps, ...).
+  fairplay:
+    enabled: false
+    codes: []
+  # Force a server resource pack. A pack that ships the vanilla stone/ore
+  # textures and models overrides x-ray resource packs on the client.
+  resource-pack:
+    url: ""
+    sha1: ""
+    prompt: "&7This server requires its resource pack."
+    enforce: false
+    kick-on-decline: false
+
+# -----------------------------------------------------------------------------
+# Staff moderation (/mcguard freeze, /mcguard mute)
+# -----------------------------------------------------------------------------
+freeze:
+  message: "&c&lYou have been frozen by staff. &7Do not log out. &8Reason: &f{reason}"
+  reminder-seconds: 5
+  # commands a frozen player may still use
+  allowed-commands:
+    - msg
+    - r
+    - tell
+    - w
+    - reply
+    - helpop
+  # console commands run when a frozen player logs out: {player} {uuid} {reason}
+  quit-commands: []
+
+mute:
+  message: "&cYou are muted for &f{time}&c. &8Reason: &7{reason}"
+  # commands a muted player may not use
+  blocked-commands:
+    - msg
+    - tell
+    - w
+    - whisper
+    - r
+    - reply
+    - me
+    - say
+    - mail
+
+# =============================================================================
+# Checks
+# =============================================================================
+# Every check has the same common keys:
+#   enabled      on/off
+#   weight       how much one failure adds to the VL (0 - 100)
+#   sensitivity  per-check tolerance multiplier (0.1 - 10, lower = stricter)
+#   alert        send staff alerts for this check
+#   cancel       cancel / set back the cheating action
+#   punish       none | kick | ban | tempban:<duration> | command:<command>
+#   punish-vl    VL at which "punish" runs (0 = never)
+#   applies-to   optional per-check override of the global applies-to targets,
+#                e.g. applies-to: { ops: false }   (/mcguard applies to ops false speed)
+# Everything else is a tuning parameter. Change any of them in-game with
+#   /mcguard check set <check> <param> <value>   (tab-completes every key)
+checks:
+
+  # ---------------------------------------------------------------- movement
+  # Speed: Horizontal speed above what the player's state allows (effects, attributes, ice, knockback)
+  speed:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    window: 8
+    slack: 0.08
+    buffer: 3.0
+  # Flight: Hovering or rising higher than a jump allows without a legitimate source
+  flight:
+    enabled: true
+    weight: 1.2
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    rise-margin: 0.6
+    rise-buffer: 1.0
+    apex-margin: 3
+    rise-events: 2.0
+    glide-ticks: 12
+    gravity-ratio: 0.3
+    buffer: 2.0
+    # hover is re-checked every 10 ticks; flag after this many hovering checks
+    hover-checks: 3
+  # Glide: Elytra flight that ignores physics: hovering, climbing or over-speed without rockets
+  glide:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    max-speed: 4.2
+    buffer: 1.0
+    windows: 2.0
+  # NoFall: Landing from a damaging height without taking fall damage, or spoofing ground
+  nofall:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # ground-spoofing moves in a row before NoFall flags
+    spoof-moves: 3
+    min-extra-fall: 1.5
+  # InvalidMove: NaN/infinite coordinates or impossible single-move distances
+  invalidmove:
+    enabled: true
+    weight: 2.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: kick
+    punish-vl: 40.0
+    max-delta: 10.0
+  # Step: Stepping up more than the step height in a single move
+  step:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    margin: 0.05
+    buffer: 0.0
+  # Jesus: Walking on top of water or lava
+  jesus:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    moves: 8.0
+  # Spider: Climbing walls without ladders, vines or scaffolding
+  spider:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+  # Timer: Sending movement faster than 20 ticks per second
+  timer:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: kick
+    punish-vl: 100.0
+    max-lag-credit-ms: 3000.0
+    max-balance-ms: 250.0
+    buffer: 2.0
+  # NoSlow: Full speed while eating, drinking, blocking or drawing a bow
+  noslow:
+    enabled: true
+    weight: 0.8
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    air-limit: 4.6
+    ground-limit: 2.6
+    buffer: 3.0
+  # Vehicle: Boat/horse flight and impossible vehicle movement
+  vehicle:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    mount-max-speed: 1.6
+    boat-max-rise: 0.8
+    mount-max-rise: 6.0
+    boat-air-ms: 1500.0
+    mount-air-ms: 3000.0
+  # Phase: Moving into or through solid blocks
+  phase:
+    enabled: true
+    weight: 1.5
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    buffer: 0.0
+
+  # ---------------------------------------------------------------- combat
+  # Reach: Hitting from further than the interaction range (lag compensated)
+  reach:
+    enabled: true
+    weight: 1.3
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # reach allowed with a spear (1.21.11+)
+    spear-reach: 5.0
+    margin: 0.4
+    lag-margin: 0.25
+    bedrock-margin: 0.5
+    buffer: 1.5
+    decay: 0.25
+  # KillAura: Hitting entities the player is not looking at
+  killaura:
+    enabled: true
+    weight: 1.4
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: kick
+    punish-vl: 80.0
+    block-hit: true
+    block-hit-buffer: 2.0
+    no-swing: true
+    no-swing-buffer: 2.0
+    expand: 0.3
+    decay: 0.35
+    max-angle: 75.0
+    buffer: 3.0
+  # MultiAura: Hitting several targets in directions no human can switch between
+  multiaura:
+    enabled: true
+    weight: 1.4
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: kick
+    punish-vl: 60.0
+    window-ms: 100
+    min-angle: 75.0
+    buffer: 2.0
+  # WallHit: Hitting entities through solid blocks
+  wallhit:
+    enabled: true
+    weight: 1.2
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    buffer: 1.0
+    decay: 0.5
+  # Aim: Rotation patterns of aimbots/aim-assist: GCD breaks, snaps, robotic smoothness
+  aim:
+    enabled: true
+    weight: 0.8
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    repeat-min-delta: 5.0
+    min-gcd: 0.0078
+    window: 40
+    buffer: 2.0
+    repeat-ratio: 0.5
+    gcd: true
+    gcd-ratio: 0.75
+  # AutoClicker: Click rates and rhythms beyond human ability
+  autoclicker:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    max-cps: 20.0
+    buffer: 5.0
+    min-deviation-ms: 8.0
+    min-cps: 8.0
+    consistency-buffer: 1.0
+  # Criticals: Critical hits without a real jump
+  criticals:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    air-window-ms: 300
+    min-jump: 0.2
+    buffer: 2.0
+    reduce-damage: true
+  # Velocity: Ignoring or reducing knockback (anti-KB)
+  velocity:
+    enabled: true
+    weight: 1.2
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    min-horizontal: 0.25
+    min-ratio: 0.12
+    min-vertical: 0.2
+    min-vertical-ratio: 0.25
+    buffer: 1.0
+  # FastUse: Eating, drinking or drawing bows faster than possible
+  fastuse:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    max-bow-per-second: 8.0
+    max-throws-per-second: 25.0
+    buffer: 1.0
+
+  # ---------------------------------------------------------------- world
+  # FastBreak: Breaking blocks faster than the tool/effects allow
+  fastbreak:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    min-ratio: 0.8
+    jitter-ms: 150.0
+    buffer: 2.0
+    decay: 0.5
+  # Nuker: Breaking many blocks at once, behind the player or out of reach
+  nuker:
+    enabled: true
+    weight: 1.3
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: kick
+    punish-vl: 60.0
+    max-instant-per-second: 30.0
+    buffer: 3.0
+    reach-margin: 1.0
+    reach-buffer: 1.0
+    max-angle: 100.0
+    angle-buffer: 3.0
+  # FastPlace: Placing blocks faster than the client allows
+  fastplace:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    max-per-second: 22.0
+    buffer: 2.0
+  # Scaffold: Placing blocks against faces the player cannot see or is not looking at
+  scaffold:
+    enabled: true
+    weight: 1.2
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    reach-margin: 0.6
+    reach-buffer: 1.0
+    face-margin: 0.05
+    face-buffer: 1.0
+    expand: 0.15
+    decay: 0.35
+    buffer: 3.0
+  # GhostHand: Opening, using or breaking blocks through walls
+  ghosthand:
+    enabled: true
+    weight: 1.2
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    buffer: 2.0
+    container-buffer: 0.0
+
+  # ---------------------------------------------------------------- vision
+  # X-Ray: Ore ratios and tunnels that turn straight to hidden ores
+  xray:
+    enabled: true
+    weight: 1.2
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # ores that count as "valuable" for ratio/beeline statistics
+    ores:
+      - diamond_ore
+      - deepslate_diamond_ore
+      - emerald_ore
+      - deepslate_emerald_ore
+      - ancient_debris
+    window-blocks: 800
+    beeline-min-steps: 4
+    beeline-ratio: 0.8
+    beeline-min-distance: 5.0
+    beeline-min-turn: 30.0
+    max-ratio: 0.2
+    min-ores: 24
+    min-stone-per-vein: 40.0
+    min-veins: 4
+    min-beelines: 3
+    beeline-share: 0.5
+    cooldown-ms: 60000
+    buffer: 1.0
+    max-severity: 4.0
+  # X-Ray Bait: Mining toward fake ores/chests only an X-ray client or X-ray resource pack can see
+  bait:
+    enabled: true
+    weight: 2.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # how often a mining player gets new fake ores
+    interval-ms: 30000
+    mining-window-ms: 60000
+    max-active: 16
+    per-round: 3
+    nether-max-y: 40
+    overworld-max-y: 16
+    underground-only: true
+    max-sky-light: 4
+    min-distance: 8.0
+    max-distance: 20.0
+    min-dy: 3
+    max-dy: 8
+    axis-corridor: 2
+    look-cone: 40.0
+    ttl-ms: 180000
+    strong-points: 2.0
+    efficiency: 3.0
+    efficiency-slack: 8.0
+    reach-points: 1.0
+    approach-steps: 4
+    approach-ratio: 0.75
+    approach-min-distance: 5.0
+    reset-ms: 1800000
+    min-score: 4.0
+  # ESP: Tracking and pre-aiming players hidden behind walls
+  esp:
+    enabled: true
+    weight: 1.5
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    decay: 0.004
+    range: 48.0
+    fov: 30.0
+    max-error: 5.0
+    min-target-move: 0.8
+    track-samples: 15
+    min-hidden-ms: 750
+    window-ms: 4000
+    min-direction-changes: 1
+    # only score targets whose name tag is hidden (sneaking/invisible/behind walls)
+    require-hidden-nametag: true
+    max-targets: 4
+    extra-delay-ms: 100
+    pre-aim-min-hidden-ms: 1000
+    pre-aim-min-travel: 8.0
+    pre-aim-error: 3.0
+    pre-aim-share: 0.6
+    pre-aim-points: 0.35
+    buffer: 3.0
+    cooldown-ms: 10000
+
+  # ---------------------------------------------------------------- player
+  # BadPackets: Impossible client states: omni-sprint, sprinting while starving, invalid rotations
+  badpackets:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: kick
+    punish-vl: 50.0
+    low-food-grace-ms: 600
+    omni-min-speed: 0.2
+    omni-max-angle: 100.0
+    omni-buffer: 5.0
+  # InventoryMove: Moving or rotating with a container open
+  inventorymove:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    grace-ms: 300
+    max-rotation: 25.0
+    rotation-buffer: 1.0
+    max-distance: 0.8
+    buffer: 1.0
+    max-click-speed: 0.22
+    click-buffer: 3.0
+  # ChestStealer: Inventory clicks faster or more regular than a human
+  cheststeal:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    min-first-click-ms: 50
+    first-click-buffer: 2.0
+    min-clicks: 8
+    max-mean-ms: 200.0
+    max-deviation-ms: 4.0
+    buffer: 1.0
+  # Spam: Chat and command spam
+  spam:
+    enabled: true
+    weight: 0.5
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    max-messages: 5
+    min-delay-ms: 350
+    duplicate-window-ms: 30000
+    max-duplicates: 2
+    warning: "Please slow down - your message was not sent."
+    buffer: 1.0
+    max-commands: 8
+  # PacketFlood: Packet/event floods used by crash and lag clients
+  flood:
+    enabled: true
+    weight: 1.5
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # kick when a family reaches limit x this per second
+    kick-multiplier: 3.0
+    kick: true
+    kick-message: "&cDisconnected: too many packets"
+    # maximum events per second, per player, for each event family
+    limits:
+      interact: 45
+      entity: 40
+      animation: 70
+      place: 30
+      break: 35
+      dig: 60
+      inventory: 60
+      held: 80
+      drop: 30
+      swap: 30
+      chat: 6
+      command: 10
+      tab: 25
+      book: 3
+      sign: 8
+      channel: 40
+      respawn: 5
+      move: 120
+  # Exploit: Oversized books, signs, items, brands and channel floods
+  exploit:
+    enabled: true
+    weight: 2.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: kick
+    punish-vl: 10.0
+    # cancel oversized books/items even in observe mode
+    always-block: true
+    max-book-pages: 100
+    max-page-chars: 1024
+    max-book-chars: 32768
+    max-title-chars: 32
+    # longest sign line (characters) before it counts as an exploit
+    max-sign-line: 90
+    max-item-bytes: 32768
+    max-enchant-level: 255
+
+  # ---------------------------------------------------------------- client
+  # ClientBrand: Blacklisted, missing or spoofed client brand
+  clientbrand:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+  # ClientMods: Cheat mods found via channels, translation probe or signatures
+  clientmods:
+    enabled: true
+    weight: 1.5
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+
+  # ---------------------------------------------------------------- network
+  # Bot: Bot accounts joined during an attack (no input, no brand, name patterns)
+  bot:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0

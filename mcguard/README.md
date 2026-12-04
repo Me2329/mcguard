@@ -1,128 +1,131 @@
-# McGuard (plugin)
+# McGuard 2.0
 
-A lightweight, **event-based** server-side anticheat for the whole Bukkit family.
-One jar runs on **CraftBukkit, Spigot, Paper, Purpur, Pufferfish, Folia**, and
-hybrids (**Arclight, Mohist**). No mixins, no packet interception, no NMS —
-players join with an unmodified client and nothing to break on the next update.
+Server-side anticheat and anti-bot plugin for the whole Bukkit family.
+**One jar** runs on Minecraft **1.20 → 26.3** on CraftBukkit, Spigot, Paper,
+Purpur, Pufferfish, Folia and their forks (Leaf, hybrids such as Arclight/Mohist).
+No NMS, no ProtocolLib, no client mod: players join with whatever client they have.
 
----
-
-## What it is — and honestly what it is not
-
-McGuard reacts to Bukkit events (move, attack, break, place) and reads
-**server-authoritative** state — position deltas, server velocity, server fall
-distance, ping. It does **not** simulate the player's movement packet-by-packet
-the way Grim or Vulcan do.
-
-**So be clear-eyed about scope:** McGuard will not match a packet-simulation
-anticheat on subtle movement cheats. What it *does* do is catch the cheats the
-overwhelming majority of servers actually see — flight, speed, reach, kill-aura,
-auto-clicker, nuker, timer, fast-place — cheaply and stably, with lag
-compensation to keep legitimate high-ping players safe, and with zero
-maintenance across Minecraft/Forge/Paper patch versions. Run it standalone on a
-small/medium server, or alongside a packet AC as a cheap second opinion and
-audit log.
-
-Every default is tuned to **under-flag**. A false ban on a real player hurts a
-server more than a cheater surviving another 30 seconds.
+📖 **Wiki:** https://mcguard-source-wiki.netlify.app · 📋 **All 238 commands:** [docs/COMMANDS.md](docs/COMMANDS.md)
 
 ---
 
-## The 13 checks
+## What's new in 2.0
 
-| Check | Signal | Strength on Bukkit |
-|-------|--------|--------------------|
-| **Speed** | horizontal blocks/tick past a modifier-aware envelope, streak-gated | strong |
-| **Flight** | sustained airtime without a legitimate source | strong |
-| **NoFall** | large server-observed descent while server fall distance stayed ~0 | heuristic |
-| **InvalidMove** | teleport-sized delta with no teleport grace | strong |
-| **Reach** | eye-to-hitbox distance beyond vanilla + ping bonus | strong |
-| **KillAura** | look-vs-target angle no legit aim reaches, 3-hit streak | strong |
-| **AutoClicker** | CPS ceiling **and** click-rhythm regularity (std-dev) | strong |
-| **Timer** | actions/second above the tick-rate ceiling | strong |
-| **NoSlow** | full speed while eating/drinking/blocking/bow-drawing | good (Paper), shield-only (Spigot) |
-| **FastPlace** | blocks placed/second past a human rate | strong |
-| **FastBreak** | block broken faster than an optimised legit setup could | approximate |
-| **Nuker** | many blocks/second | strong |
-| **X-Ray** | valuable-ore ratio implausibly high over a large sample | statistical |
-
-Weaker checks (NoFall, FastBreak, X-Ray) are inherent limits of a pure
-server-side AC — the client is a black box. They are worth keeping as
-suspect-surfacing signals, best paired with an ore-obfuscation plugin for X-Ray.
+| Area | 2.0 |
+|---|---|
+| Checks | **38** (was 13): movement, combat, world, vision (X-ray, bait, ESP), player, client and network |
+| Join-time client scan | hacked clients and single cheat mods detected **when the player joins** (brand, plugin channels, translation/keybind probe) against 29 editable signatures |
+| X-ray | ore-ratio + tunnel analysis **and** fake-ore bait that only an X-ray client *or an X-ray resource pack* can see |
+| ESP | live tracking of players aiming at / following targets hidden behind walls |
+| Attacks | live bot/join-flood, ping-flood, packet-flood and network-saturation detection, automatic attack mode, temporary firewall, incident history |
+| Commands | **238** subcommands (was 6), with typo-tolerant values (`flase`, `ture`, `on`, `no`…) |
+| Who is checked | `/mcguard applies to op false` style targeting for ops, staff, creative, flight, Bedrock, per check and per player |
+| Compatibility | proven by an automated link check against 18 server APIs (see below) |
 
 ---
 
-## Cross-platform design
+## Detection overview
 
-- **Compiled against the Paper API** (a superset of Spigot/Bukkit), so all
-  event types resolve. Paper-only calls are guarded so the jar loads on plain
-  Spigot too.
-- **Folia-safe.** `folia-supported: true`. Per-player state is a
-  `ConcurrentHashMap`; each player's events run on their own region thread;
-  punishment happens inline on that thread; the only shared-state write (the ban
-  list) is routed through the global region scheduler.
-- **Graceful degradation.** `isHandRaised()` (for NoSlow) is resolved
-  reflectively and falls back to shield-only where absent. `getPing()` is
-  wrapped so a platform without it simply disables lag compensation instead of
-  erroring. The startup line prints which platform and item-use API were
-  detected.
+**Movement** - Speed, Flight, Glide (elytra), NoFall, InvalidMove, Step, Jesus,
+Spider, Timer, NoSlow, Vehicle, Phase.
+**Combat** - Reach, KillAura, MultiAura, WallHit, Aim, AutoClicker, Criticals,
+Velocity (anti-KB), FastUse.
+**World** - FastBreak, Nuker, FastPlace, Scaffold, GhostHand.
+**Vision** - X-Ray (statistics), X-Ray Bait (fake ores), ESP.
+**Player** - BadPackets, InventoryMove, ChestStealer, Spam, PacketFlood, Exploit.
+**Client** - ClientBrand, ClientMods. **Network** - Bot.
 
----
+Every check has `enabled`, `weight`, `sensitivity`, `alert`, `cancel`, `punish`
+and `punish-vl`, plus its own parameters, all changeable live:
+`/mcguard check set reach margin 0.3`.
 
-## Lag compensation
+### Join-time hacked-client scan
 
-The single biggest source of anticheat false positives is a laggy player whose
-signals look like a cheat. McGuard reads each player's ping and, above a
-configurable threshold, widens reach tolerance and the kill-aura angle
-proportionally. On by default; tune `latency.pingThresholdMs`.
+When a player joins McGuard reads what the client itself reveals:
 
----
+- **Brand** - known cheat brands (Meteor, Wurst, LiquidBounce, ThunderHack, Aristois,
+  BleachHack, Aoba, Shoreline, RusherHack, Future, Impact, KAMI…), oversized,
+  missing or spoofed brands (a "vanilla" brand while a mod loader is running).
+- **Plugin channels** - channels that cheat clients and mods (freecam, X-ray mods,
+  world downloaders, minimaps…) register, also when registered mid-session.
+- **Translation / keybind probe** - asks the client to render translation keys
+  only a given mod defines. A client that resolves them has the mod; a client that
+  refuses to resolve even vanilla keys runs a detection hider and is watched.
 
-## Commands & permissions
+Each signature has an action (`allow`, `info`, `watch`, `flag`, `kick`, `ban`) you
+can change in `signatures.yml` or live with `/mcguard signatures action <id> <action>`.
 
-`/mcguard` (aliases `/mcg`, `/anticheat`) — requires `mcguard.admin`:
+### Live attack detection
 
-- `status` — everyone currently carrying a violation level
-- `vl <player>` — per-check breakdown for one player
-- `reset <player>` — clear a player's violations
-- `exempt <player>` — toggle exemption (testing / trusted staff)
-- `checks` — list every check and its description
-- `reload` — re-read `config.yml`
+A plugin cannot see raw network traffic, so McGuard correlates every signal that
+*is* visible from inside the server once per second: login rate, per-IP login
+rate, repeated bot-name shapes, server-list ping rate, in-game packet floods, and
+every player's ping rising together while the server still ticks at 20 TPS
+(network saturation). On an attack it switches to attack mode (only known players
+may join), firewalls flooding addresses for a while, posts live updates to staff
+every 10 s and records the incident (`/mcguard attack history`).
 
-| Permission | Default | Meaning |
-|------------|---------|---------|
-| `mcguard.admin` | op | run commands, receive violation alerts |
-| `mcguard.bypass` | false | exempt the holder from every check |
+> A volumetric DDoS that saturates your line must still be absorbed by your host or
+> a proxy/DDoS-protection service. McGuard detects it and keeps bots out of the game.
 
 ---
 
 ## Install
 
-1. Drop `mcguard-<version>.jar` into your server's `plugins/` folder.
-2. Start the server once — `plugins/McGuard/config.yml` is generated.
-3. Watch `/mcguard status` during normal play and light PvP.
-4. Tune thresholds, then optionally raise `violations.banEnabled` to `true`.
+1. Put `mcguard-2.0.0.jar` in `plugins/` (Java 17+; 26.x servers need Java 25).
+2. Start the server: `plugins/McGuard/config.yml` and `signatures.yml` are created.
+   A 1.x config is migrated automatically (the old file is kept as `config-1.0.yml`).
+3. Run `/mcguard selftest`, then watch `/mcguard alerts` during normal play.
+4. Start in `mode: observe` if you want alerts only, then switch to `balanced`.
 
-Requires Java 17+ and Minecraft 1.20.x on any Bukkit-based server.
+Behind BungeeCord/Velocity **enable IP forwarding**. Without it every player
+arrives from 127.0.0.1; McGuard detects this and never rate-limits, firewalls or
+IP-bans loopback addresses, but per-IP protection then cannot work.
 
-Flags are appended to `plugins/McGuard/violations.log` as CSV
-(`timestamp,player,uuid,check,vl,detail`) for external dashboards.
+### Modes
+
+| Mode | Effect |
+|---|---|
+| `observe` | alerts only - nothing cancelled or punished |
+| `balanced` | default: cancels cheats, punishes at the configured VLs |
+| `strict` | 15 % tighter tolerances |
+| `paranoid` | 30 % tighter; expect more false positives |
+
+### Permissions
+
+| Node | Default | |
+|---|---|---|
+| `mcguard.use` | op | view commands |
+| `mcguard.staff` | op | staff commands + alerts |
+| `mcguard.admin` | op | everything, attack notifications |
+| `mcguard.alerts` / `mcguard.notify.attack` | op | receive alerts / attack updates |
+| `mcguard.command.<path>` | - | allow or deny one command (`mcguard.command.attack.end`) |
+| `mcguard.bypass` / `mcguard.bypass.<check>` | false | skip all / one check (never automatic for ops) |
 
 ---
 
-## Before publishing / going live
+## Compatibility, verified
 
-- **Test on your own server first** with `violations.banEnabled: false`. These
-  thresholds are a starting point, not gospel.
-- If you already run a packet-based anticheat (Grim, Vulcan), enable only the
-  checks it does not cover, or run McGuard purely for its audit log — do not
-  stack two auto-banners on the same signal.
-- Set a real license and issue-tracker URL before uploading to
-  CurseForge/Modrinth.
+`gradlew linkCheck` walks every class, method and field reference in the jar
+(19 000+) and resolves it against each server API the way the JVM does at runtime:
+
+Paper 1.20.1, 1.20.4, 1.20.6, 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2, 26.2, 26.3 ·
+Folia 26.3 · Purpur 26.3 · Spigot 1.20.1, 1.20.4, 1.21.1, 1.21.11, 26.1.2, 26.3.
+
+Paper-only features (pre-attack event, async chat, ping event, Folia schedulers)
+live in `compat.paper` and are only loaded on Paper-based servers.
 
 ## Build from source
 
 ```
-./gradlew build            # -> build/libs/mcguard-<version>.jar
-./gradlew installToServer  # also copies the jar into ../../server/plugins
+./gradlew build        # compile with -Werror, run the 41 MockBukkit tests -> build/libs/mcguard-2.0.0.jar
+./gradlew linkCheck    # needs a JDK 26 (or -PlinkCheckJava=25)
+./gradlew installToServer -PserverPlugins="C:/path/to/server/plugins"
 ```
+
+The tests boot the real plugin on a mock server and cover the lifecycle, every
+command (run as console and as an op), client signatures, attack mode, floods,
+freeze/mute and config migration. `build/docs/commands.md` is regenerated from the
+live command registry on every test run.
+
+Logs: `plugins/McGuard/logs/flags-<day>.log`, `punishments.log`, `attacks.log`.

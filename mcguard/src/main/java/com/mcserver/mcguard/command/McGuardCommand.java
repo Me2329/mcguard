@@ -1,188 +1,406 @@
 package com.mcserver.mcguard.command;
 
-import com.mcserver.mcguard.McGuardConfig;
-import com.mcserver.mcguard.PlayerData;
-import com.mcserver.mcguard.PlayerDataManager;
-import com.mcserver.mcguard.ViolationManager;
-import com.mcserver.mcguard.check.CheckType;
-import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import com.mcserver.mcguard.McGuardPlugin;
+import com.mcserver.mcguard.platform.Compat;
+import com.mcserver.mcguard.util.Msg;
+import com.mcserver.mcguard.util.Text;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
+import java.util.TreeSet;
 
 /**
- * /mcguard - operator command surface. Requires the mcguard.admin permission.
- *
- *   /mcguard status              overview of everyone with a non-zero VL
- *   /mcguard vl &lt;player&gt;         per-check breakdown for one player
- *   /mcguard reset &lt;player&gt;      clear a player's violations
- *   /mcguard exempt &lt;player&gt;     toggle exemption (for testing or trusted staff)
- *   /mcguard checks              list every check and its description
- *   /mcguard reload              re-read config.yml
+ * /mcguard (aliases /mcg, /anticheat). Subcommands are registered by the
+ * *Commands modules; this class dispatches them, checks permissions, prints
+ * help and completes arguments.
  */
-public final class McGuardCommand implements CommandExecutor, TabCompleter {
+public final class McGuardCommand implements TabExecutor {
 
-    private static final List<String> SUB =
-            Arrays.asList("status", "checks", "vl", "reset", "exempt", "reload");
+    static final int PER_PAGE = 9;
 
-    private final Plugin plugin;
-    private final McGuardConfig config;
-    private final PlayerDataManager players;
-    private final ViolationManager violations;
+    private final McGuardPlugin plugin;
+    private final List<Sub> subs = new ArrayList<>();
+    private final Map<String, String> categories = new LinkedHashMap<>();
+    private final Map<String, String> aliases = new HashMap<>();
 
-    public McGuardCommand(Plugin plugin, McGuardConfig config,
-                          PlayerDataManager players, ViolationManager violations) {
+    public McGuardCommand(McGuardPlugin plugin) {
         this.plugin = plugin;
-        this.config = config;
-        this.players = players;
-        this.violations = violations;
+        category("general", "General");
+        category("checks", "Checks");
+        category("applies", "Who checks apply to");
+        category("players", "Players & violations");
+        category("staff", "Staff alerts & watching");
+        category("punish", "Punishments");
+        category("moderation", "Freeze & mute");
+        category("client", "Client & hack-mod scanner");
+        category("vision", "X-ray, baits & ESP");
+        category("network", "Anti-bot, DDoS & firewall");
+        category("tuning", "Server-wide tuning");
+        category("config", "Config, profiles & presets");
+        category("storage", "Webhook, logs & storage");
+
+        alias("?", "help");
+        alias("h", "help");
+        alias("commands", "help");
+        alias("ver", "version");
+        alias("v", "version");
+        alias("rl", "reload");
+        alias("appliesto", "applies");
+        alias("applies-to", "applies");
+        alias("apply", "applies");
+        alias("exemptions-for", "exemptions");
+        alias("chk", "check");
+        alias("c", "check");
+        alias("info", "player");
+        alias("p", "player");
+        alias("profile-of", "player");
+        alias("a", "alerts");
+        alias("notify", "alerts");
+        alias("fw", "firewall");
+        alias("sig", "signatures");
+        alias("sigs", "signatures");
+        alias("signature", "signatures");
+        alias("cfg", "config");
+        alias("wh", "webhook");
+        alias("tp", "teleport");
+        alias("ddos", "attack");
+        alias("antibot", "attack");
+        alias("bots", "attack");
+        alias("mods", "client");
+        alias("hacks", "client");
+        alias("ores", "xray");
+        alias("baits", "bait");
+        alias("tempmute", "mute");
+        alias("ss", "freeze");
+        alias("presets", "preset");
+
+        GeneralCommands.register(this, plugin);
+        CheckCommands.register(this, plugin);
+        PlayerCommands.register(this, plugin);
+        StaffCommands.register(this, plugin);
+        PunishCommands.register(this, plugin);
+        ClientCommands.register(this, plugin);
+        VisionCommands.register(this, plugin);
+        NetworkCommands.register(this, plugin);
+        ConfigCommands.register(this, plugin);
+    }
+
+    // ------------------------------------------------------------------ registry
+
+    private void category(String id, String title) {
+        categories.put(id, title);
+    }
+
+    private void alias(String alias, String target) {
+        aliases.put(alias, target);
+    }
+
+    public Sub add(String category, String path, String usage, Sub.Level level, String description,
+                   Sub.Handler handler, Arg... args) {
+        if (!categories.containsKey(category)) throw new IllegalArgumentException("Unknown category " + category);
+        for (Sub s : subs) {
+            if (s.path.equals(path.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("Duplicate command " + path);
+        }
+        Sub s = new Sub(category, path, usage, level, description, handler, args);
+        subs.add(s);
+        return s;
+    }
+
+    public List<Sub> subs() {
+        return Collections.unmodifiableList(subs);
+    }
+
+    Map<String, String> categories() {
+        return categories;
+    }
+
+    public int count() {
+        return subs.size();
+    }
+
+    // ------------------------------------------------------------------ permissions
+
+    public static boolean allowed(CommandSender s, Sub sub) {
+        if (s.isPermissionSet(sub.permission)) return s.hasPermission(sub.permission);
+        if (s.hasPermission("mcguard.admin")) return true;
+        return sub.level == Sub.Level.VIEW && s.hasPermission("mcguard.staff");
+    }
+
+    private static boolean anyAccess(CommandSender s) {
+        return s.hasPermission("mcguard.use") || s.hasPermission("mcguard.staff") || s.hasPermission("mcguard.admin");
+    }
+
+    // ------------------------------------------------------------------ dispatch
+
+    private String[] normalize(String[] args) {
+        String[] out = new String[args.length];
+        for (int i = 0; i < args.length; i++) out[i] = args[i].toLowerCase(Locale.ROOT);
+        if (out.length > 0) {
+            String a = aliases.get(out[0]);
+            if (a != null && !hasRoot(out[0])) out[0] = a;
+        }
+        return out;
+    }
+
+    private boolean hasRoot(String token) {
+        for (Sub s : subs) {
+            if (s.tokens[0].equals(token)) return true;
+        }
+        return false;
+    }
+
+    /** Longest registered path that prefixes the arguments. */
+    Sub match(String[] norm) {
+        Sub best = null;
+        for (Sub s : subs) {
+            if (s.tokens.length > norm.length) continue;
+            boolean ok = true;
+            for (int i = 0; i < s.tokens.length; i++) {
+                if (!s.tokens[i].equals(norm[i])) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok && (best == null || s.tokens.length > best.tokens.length)) best = s;
+        }
+        return best;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("mcguard.admin")) {
-            sender.sendMessage(ChatColor.RED + "You do not have permission (mcguard.admin).");
+        if (!anyAccess(sender)) {
+            Msg.error(sender, "You do not have permission to use McGuard commands.");
             return true;
         }
         if (args.length == 0) {
-            help(sender);
+            Sub status = match(new String[]{"status"});
+            if (status != null && allowed(sender, status)) {
+                run(sender, status, new String[0]);
+            }
+            Msg.raw(sender, "&7Type &f/" + label + " help &7for all &f" + subs.size() + " &7commands.");
             return true;
         }
-        switch (args[0].toLowerCase()) {
-            case "status":
-                return status(sender);
-            case "checks":
-                return checks(sender);
-            case "reload":
-                config.reload();
-                sender.sendMessage(ChatColor.GREEN + "[McGuard] config.yml reloaded.");
-                return true;
-            case "vl":
-                return vl(sender, resolve(sender, args));
-            case "reset":
-                return reset(sender, resolve(sender, args));
-            case "exempt":
-                return exempt(sender, resolve(sender, args));
-            default:
-                help(sender);
-                return true;
+        String[] norm = normalize(args);
+        Sub sub = match(norm);
+        // "/mcguard firewall" or "/mcguard network botpattern": a group without a leaf -> list the group
+        int depth = sub == null ? 0 : sub.tokens.length;
+        if (norm.length > depth && groupHelp(sender, Arrays.copyOfRange(norm, 0, depth + 1))) return true;
+        if (sub == null) {
+            String guess = closest(norm[0]);
+            Msg.error(sender, "Unknown command '" + Text.sanitize(args[0], 32) + "'."
+                    + (guess != null ? " Did you mean /" + label + " " + guess + "?" : "") + " Try /" + label + " help.");
+            return true;
         }
+        if (!allowed(sender, sub)) {
+            Msg.error(sender, "You do not have permission for /" + label + " " + sub.path + " (" + sub.permission + ").");
+            return true;
+        }
+        if (sub.playerOnly && !(sender instanceof Player)) {
+            Msg.error(sender, "Only players can use /" + label + " " + sub.path + ".");
+            return true;
+        }
+        run(sender, sub, Arrays.copyOfRange(args, sub.tokens.length, args.length));
+        return true;
     }
 
-    private Player resolve(CommandSender sender, String[] args) {
-        if (args.length < 2) {
-            sender.sendMessage(ChatColor.RED + "Usage: /mcguard " + args[0] + " <player>");
-            return null;
+    /** Lists the subcommands under a group prefix when no command sits exactly at it. */
+    private boolean groupHelp(CommandSender sender, String[] prefix) {
+        List<Sub> group = new ArrayList<>();
+        for (Sub s : subs) {
+            if (s.tokens.length <= prefix.length) continue;
+            boolean ok = true;
+            for (int i = 0; i < prefix.length; i++) {
+                if (!s.tokens[i].equals(prefix[i])) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok && allowed(sender, s)) group.add(s);
         }
-        Player target = Bukkit.getPlayerExact(args[1]);
-        if (target == null) {
-            sender.sendMessage(ChatColor.RED + "Player not found or offline: " + args[1]);
+        if (group.isEmpty()) return false;
+        // only when the typed words stop at the group (nothing after it that a leaf could take)
+        for (Sub s : subs) {
+            if (s.tokens.length == prefix.length && Arrays.equals(s.tokens, prefix)) return false;
         }
-        return target;
-    }
-
-    private void help(CommandSender s) {
-        s.sendMessage(ChatColor.AQUA + "--- McGuard ---");
-        s.sendMessage(ChatColor.GRAY + "/mcguard status" + ChatColor.DARK_GRAY + " - players carrying violations");
-        s.sendMessage(ChatColor.GRAY + "/mcguard vl <player>" + ChatColor.DARK_GRAY + " - per-check breakdown");
-        s.sendMessage(ChatColor.GRAY + "/mcguard reset <player>" + ChatColor.DARK_GRAY + " - clear violations");
-        s.sendMessage(ChatColor.GRAY + "/mcguard exempt <player>" + ChatColor.DARK_GRAY + " - toggle exemption");
-        s.sendMessage(ChatColor.GRAY + "/mcguard checks" + ChatColor.DARK_GRAY + " - list all checks");
-        s.sendMessage(ChatColor.GRAY + "/mcguard reload" + ChatColor.DARK_GRAY + " - reload config");
-    }
-
-    private boolean status(CommandSender s) {
-        s.sendMessage(ChatColor.AQUA + "--- McGuard status ---");
-        s.sendMessage(ChatColor.GRAY + "Active: "
-                + (config.enabled ? ChatColor.GREEN + "true" : ChatColor.RED + "false"));
-
-        int flagged = 0;
-        for (Map.Entry<UUID, PlayerData> e : players.all().entrySet()) {
-            PlayerData d = e.getValue();
-            if (d.totalVl < 0.5D) continue;
-            flagged++;
-            Player p = Bukkit.getPlayer(e.getKey());
-            String name = p != null ? p.getName() : e.getKey().toString();
-            String check = d.lastFlagCheck != null ? d.lastFlagCheck.display() : "-";
-            ChatColor colour = d.totalVl >= config.warnThreshold ? ChatColor.RED : ChatColor.YELLOW;
-            s.sendMessage(colour + String.format("  %-16s VL %.1f  last: %s", name, d.totalVl, check));
-        }
-        if (flagged == 0) {
-            s.sendMessage(ChatColor.GREEN + "  No players currently carrying violations.");
+        Msg.header(sender, "/mcguard " + String.join(" ", prefix) + " ...");
+        for (Sub s : group) {
+            Compat.clickable(sender, Text.color("&b" + s.line() + " &8- &7" + s.description), Text.color("&7" + s.permission), null);
         }
         return true;
     }
 
-    private boolean vl(CommandSender s, Player target) {
-        if (target == null) return true;
-        PlayerData d = players.get(target);
-        s.sendMessage(ChatColor.AQUA + "--- " + target.getName() + " ---");
-        s.sendMessage(ChatColor.YELLOW + String.format("Total VL: %.1f", d.totalVl));
-        s.sendMessage(ChatColor.GRAY + "Exempt: " + d.exempt);
-        for (CheckType t : CheckType.values()) {
-            double v = d.vlOf(t);
-            if (v < 0.1D) continue;
-            s.sendMessage(ChatColor.GRAY + String.format("  %-12s %.1f", t.display(), v));
+    private void run(CommandSender sender, Sub sub, String[] rest) {
+        Ctx c = new Ctx(plugin, sender, sub, rest);
+        try {
+            sub.handler.run(c);
+        } catch (CommandError e) {
+            Msg.error(sender, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            Msg.error(sender, e.getMessage() == null ? "Invalid value." : e.getMessage());
+        } catch (Throwable t) {
+            Msg.error(sender, "That command failed (" + t.getClass().getSimpleName() + "). Details are in the console.");
+            plugin.error("command " + sub.path, t);
         }
-        if (!d.lastFlagDetail.isEmpty()) {
-            s.sendMessage(ChatColor.DARK_GRAY + "  last: " + d.lastFlagDetail);
-        }
-        return true;
     }
 
-    private boolean reset(CommandSender s, Player target) {
-        if (target == null) return true;
-        violations.clear(players.get(target));
-        s.sendMessage(ChatColor.GREEN + "Cleared violations for " + target.getName());
-        return true;
-    }
-
-    private boolean exempt(CommandSender s, Player target) {
-        if (target == null) return true;
-        PlayerData d = players.get(target);
-        d.exempt = !d.exempt;
-        s.sendMessage(ChatColor.YELLOW + (d.exempt ? "Exempted " : "Un-exempted ") + target.getName());
-        return true;
-    }
-
-    private boolean checks(CommandSender s) {
-        s.sendMessage(ChatColor.AQUA + "--- McGuard checks ---");
-        for (CheckType t : CheckType.values()) {
-            s.sendMessage(ChatColor.GRAY + String.format("  %-12s w=%.1f  %s",
-                    t.display(), t.weight(), t.description()));
+    private String closest(String token) {
+        String best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        for (Sub s : subs) {
+            int dist = distance(token, s.tokens[0]);
+            if (dist < bestDistance) {
+                bestDistance = dist;
+                best = s.tokens[0];
+            }
         }
-        return true;
+        return bestDistance <= Math.max(2, token.length() / 3) ? best : null;
     }
+
+    private static int distance(String a, String b) {
+        int[] prev = new int[b.length() + 1];
+        int[] cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+            int[] t = prev;
+            prev = cur;
+            cur = t;
+        }
+        return prev[b.length()];
+    }
+
+    // ------------------------------------------------------------------ completion
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) {
-            List<String> out = new ArrayList<>();
-            for (String sub : SUB) {
-                if (sub.startsWith(args[0].toLowerCase())) out.add(sub);
-            }
-            return out;
-        }
-        if (args.length == 2) {
-            String sub = args[0].toLowerCase();
-            if (sub.equals("vl") || sub.equals("reset") || sub.equals("exempt")) {
-                List<String> names = new ArrayList<>();
-                for (Player p : Bukkit.getOnlinePlayers()) {
-                    if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) names.add(p.getName());
+        if (args.length == 0 || !anyAccess(sender)) return Collections.emptyList();
+        String[] norm = normalize(args);
+        int last = args.length - 1;
+        String prefix = norm[last];
+        TreeSet<String> out = new TreeSet<>();
+        Sub deepest = null;
+        for (Sub s : subs) {
+            if (!allowed(sender, s)) continue;
+            boolean prefixOk = true;
+            int fixed = Math.min(last, s.tokens.length);
+            for (int i = 0; i < fixed; i++) {
+                if (!s.tokens[i].equals(norm[i])) {
+                    prefixOk = false;
+                    break;
                 }
-                return names;
+            }
+            if (!prefixOk) continue;
+            if (s.tokens.length > last) {
+                out.add(s.tokens[last]);
+            } else if (deepest == null || s.tokens.length > deepest.tokens.length) {
+                deepest = s;
             }
         }
-        return new ArrayList<>();
+        if (deepest != null) {
+            int index = last - deepest.tokens.length;
+            Arg arg = index < deepest.args.length ? deepest.args[index] : null;
+            if (arg != null) {
+                String[] typed = Arrays.copyOfRange(norm, deepest.tokens.length, last);
+                out.addAll(arg.values(plugin, sender, typed));
+            }
+        }
+        List<String> result = new ArrayList<>();
+        for (String s : out) {
+            if (s.toLowerCase(Locale.ROOT).startsWith(prefix)) result.add(s);
+            if (result.size() >= 300) break;
+        }
+        return result;
+    }
+
+    // ------------------------------------------------------------------ help
+
+    void help(Ctx c) {
+        CommandSender s = c.sender;
+        String first = c.lower(0);
+        List<Sub> visible = new ArrayList<>();
+        for (Sub sub : subs) {
+            if (allowed(s, sub)) visible.add(sub);
+        }
+        if (first != null && categories.containsKey(first)) {
+            List<Sub> list = new ArrayList<>();
+            for (Sub sub : visible) {
+                if (sub.category.equals(first)) list.add(sub);
+            }
+            page(c, categories.get(first), list, c.page(1), "/mcguard help " + first + " ");
+            return;
+        }
+        if (first != null && !first.matches("\\d+")) {
+            List<Sub> matches = new ArrayList<>();
+            String query = c.rest(0, "").toLowerCase(Locale.ROOT);
+            String[] q = normalize(query.split(" "));
+            String normalized = String.join(" ", q);
+            for (Sub sub : visible) {
+                if (sub.path.startsWith(normalized) || sub.path.contains(query) || sub.description.toLowerCase(Locale.ROOT).contains(query)) {
+                    matches.add(sub);
+                }
+            }
+            if (matches.isEmpty()) throw Ctx.error("No command matches '" + Text.sanitize(query, 40) + "'.");
+            page(c, "Commands matching '" + Text.sanitize(query, 24) + "'", matches, 1, null);
+            return;
+        }
+        int page = c.page(0);
+        if (page == 1) {
+            c.header("McGuard " + plugin.getDescription().getVersion() + " - " + visible.size() + " commands");
+            for (Map.Entry<String, String> e : categories.entrySet()) {
+                int n = 0;
+                for (Sub sub : visible) {
+                    if (sub.category.equals(e.getKey())) n++;
+                }
+                if (n == 0) continue;
+                Compat.clickable(s, Text.color(" &b" + e.getKey() + " &8(" + n + ") &7" + e.getValue()),
+                        Text.color("&7Click to list " + e.getValue()), "/mcguard help " + e.getKey());
+            }
+            c.raw("&7Help for one command: &f/mcguard help <words>&7, e.g. &f/mcguard help applies");
+            c.raw("&7Booleans accept typos: &ftrue/false/on/off/yes/no/flase/ture");
+            return;
+        }
+        page(c, "All commands", visible, page - 1, "/mcguard help ");
+    }
+
+    private void page(Ctx c, String title, List<Sub> list, int page, String nextCommand) {
+        int pages = Math.max(1, (list.size() + PER_PAGE - 1) / PER_PAGE);
+        int p = Math.min(Math.max(1, page), pages);
+        c.header(title + " (" + p + "/" + pages + ")");
+        for (int i = (p - 1) * PER_PAGE; i < Math.min(list.size(), p * PER_PAGE); i++) {
+            Sub sub = list.get(i);
+            Compat.clickable(c.sender, Text.color("&b" + sub.line() + " &8- &7" + sub.description),
+                    Text.color("&7Permission: &f" + sub.permission + (sub.level == Sub.Level.VIEW ? " &8(or mcguard.staff)" : "")),
+                    null);
+        }
+        if (nextCommand != null && p < pages) {
+            int next = nextCommand.equals("/mcguard help ") ? p + 2 : p + 1;
+            Compat.clickable(c.sender, Text.color("&7Next page: &f" + nextCommand + next), Text.color("&7Click for the next page"),
+                    nextCommand + next);
+        }
+    }
+
+    /** Values for a completion source, filtered by what the sender typed (used by modules for dynamic hints). */
+    static List<String> filter(Collection<String> values, String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
+        for (String v : values) {
+            if (v.toLowerCase(Locale.ROOT).startsWith(p)) out.add(v);
+        }
+        return out;
     }
 }

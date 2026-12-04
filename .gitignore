@@ -1,0 +1,13 @@
+# Gradle
+.gradle/
+build/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+out/
+bin/
+
+# Local test servers
+run/

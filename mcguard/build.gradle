@@ -2,51 +2,185 @@ plugins {
     id 'java'
 }
 
-version = "${plugin_version}"
-group = "${plugin_group}"
+version = project.property('plugin_version')
+group = project.property('plugin_group')
 
-// The Paper/Spigot API for 1.20.1 targets Java 17. The server may run on a newer
-// JVM (Arclight here runs on 21) - that is fine and unrelated - but the bytecode
-// we emit must be 17 so it loads everywhere from 17 up.
+// Gradle itself and the tests run on Java 21. The plugin bytecode is compiled
+// with --release 17 (see compileJava below) so the SAME jar loads on the Java 17
+// servers of 1.20-1.20.4, the Java 21 servers of 1.20.5-1.21.x and the Java 25
+// servers of 26.x.
 java {
-    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
 }
 
 repositories {
     mavenCentral()
-    // Paper API + the Folia-compatible scheduler surface upstreamed into it.
     maven {
         name = 'papermc'
         url = 'https://repo.papermc.io/repository/maven-public/'
     }
+    maven {
+        name = 'spigotmc'
+        url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
+        content { includeGroup 'org.spigotmc' }
+    }
+    maven {
+        name = 'purpurmc'
+        url = 'https://repo.purpurmc.org/snapshots'
+        content { includeGroup 'org.purpurmc.purpur' }
+    }
 }
 
 dependencies {
-    // compileOnly: the server already provides the API at runtime. Nothing from
-    // here is shaded into the jar, so the plugin stays tiny and has zero deps.
+    // compileOnly: the server provides the API at runtime. Nothing is shaded,
+    // the plugin has zero runtime dependencies.
     compileOnly "io.papermc.paper:paper-api:${paper_api_version}"
+
+    testImplementation "org.mockbukkit.mockbukkit:mockbukkit-v1.21:${mockbukkit_version}"
+    testImplementation "io.papermc.paper:paper-api:${test_paper_api_version}"
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    // -deprecation/-removal: one jar spans 1.20 -> 26.x, so some calls are
+    // deprecated on the newest API while being the only option on the oldest.
+    // -this-escape: listeners/tasks are wired from constructors on purpose.
+    // -classfile/-options: noise from the API jars and --release, not our code.
+    options.compilerArgs += ['-Xlint:all', '-Xlint:-processing', '-Xlint:-serial', '-Xlint:-deprecation',
+                             '-Xlint:-removal', '-Xlint:-this-escape', '-Xlint:-classfile', '-Xlint:-options']
+}
+
+tasks.named('compileJava', JavaCompile).configure {
+    options.release = 17
+    options.compilerArgs += ['-Werror']
+}
+
+tasks.named('compileTestJava', JavaCompile).configure {
+    options.release = 21
 }
 
 // Expand plugin.yml so the version lives in gradle.properties only.
 tasks.named('processResources', ProcessResources).configure {
-    var props = [
-        plugin_id      : plugin_id,
-        plugin_name    : plugin_name,
-        plugin_version : plugin_version,
-        plugin_author  : plugin_author,
+    def props = [
+        plugin_id     : project.property('plugin_id'),
+        plugin_name   : project.property('plugin_name'),
+        plugin_version: project.property('plugin_version'),
+        plugin_author : project.property('plugin_author'),
     ]
     inputs.properties props
     filesMatching('plugin.yml') { expand props }
 }
 
 tasks.named('jar', Jar).configure {
-    archiveBaseName = plugin_id
+    archiveBaseName = project.property('plugin_id')
+    manifest {
+        attributes(
+            'Implementation-Title': project.property('plugin_name'),
+            'Implementation-Version': project.property('plugin_version'),
+            // No NMS / CraftBukkit references anywhere, so Paper 1.20.5+ does
+            // not need to remap this jar on startup.
+            'paperweight-mappings-namespace': 'mojang'
+        )
+    }
 }
 
-// Convenience: drop the built jar straight into the live server plugins folder.
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    maxHeapSize = '1G'
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+        showStandardStreams = false
+    }
+}
+
+// ---------------------------------------------------------------------------
+// linkCheck: proves the jar links on every supported server API.
+//
+// For each target below it resolves that exact API (plus its transitive deps)
+// and runs tools/LinkCheck.java, which walks every method/field/class reference
+// in the compiled plugin and resolves it against that API the way the JVM
+// would at runtime (owner kind, static/virtual, inherited members). Any
+// NoSuchMethodError / NoSuchFieldError / IncompatibleClassChangeError that would
+// happen on that server is reported here instead.
+//
+// Classes under com/mcserver/mcguard/compat/paper/ are only ever loaded when
+// the server is Paper-based, so they are skipped for plain Spigot targets.
+// ---------------------------------------------------------------------------
+def linkTargets = [
+    'paper-1.20.1'  : 'io.papermc.paper:paper-api:1.20.1-R0.1-SNAPSHOT',
+    'paper-1.20.4'  : 'io.papermc.paper:paper-api:1.20.4-R0.1-SNAPSHOT',
+    'paper-1.20.6'  : 'io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT',
+    'paper-1.21.1'  : 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT',
+    'paper-1.21.4'  : 'io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT',
+    'paper-1.21.8'  : 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT',
+    'paper-1.21.11' : 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT',
+    'paper-26.1.2'  : 'io.papermc.paper:paper-api:26.1.2.build.74-stable',
+    'paper-26.2'    : 'io.papermc.paper:paper-api:26.2.build.135-stable',
+    'paper-26.3'    : 'io.papermc.paper:paper-api:26.3.build.273-stable',
+    'folia-26.3'    : 'dev.folia:folia-api:26.3.build.30-stable',
+    'purpur-26.3'   : 'org.purpurmc.purpur:purpur-api:26.3.build.2661-stable',
+    'spigot-1.20.1' : 'org.spigotmc:spigot-api:1.20.1-R0.1-SNAPSHOT',
+    'spigot-1.20.4' : 'org.spigotmc:spigot-api:1.20.4-R0.1-SNAPSHOT',
+    'spigot-1.21.1' : 'org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT',
+    'spigot-1.21.11': 'org.spigotmc:spigot-api:1.21.11-R0.1-SNAPSHOT',
+    'spigot-26.1.2' : 'org.spigotmc:spigot-api:26.1.2-R0.1-SNAPSHOT',
+    'spigot-26.3'   : 'org.spigotmc:spigot-api:26.3-R0.1-SNAPSHOT',
+]
+
+tasks.register('linkCheck') {
+    group = 'verification'
+    description = 'Verifies the plugin jar links against every supported server API (1.20 -> 26.x).'
+    dependsOn tasks.named('jar')
+    def jarFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    // The checker uses the java.lang.classfile API (JDK 24+). Override with -PlinkCheckJava=25 etc.
+    def checkerJava = (project.findProperty('linkCheckJava') ?: '26') as int
+    def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(checkerJava) }
+    def toolSource = file('tools/LinkCheck.java')
+    notCompatibleWithConfigurationCache('resolves detached API configurations at execution time')
+    doLast {
+        def args = [toolSource.absolutePath, jarFile.get().asFile.absolutePath]
+        linkTargets.each { name, coordinate ->
+            def conf = project.configurations.detachedConfiguration(project.dependencies.create(coordinate))
+            conf.transitive = true
+            def cp = conf.resolve().collect { it.absolutePath }.join(File.pathSeparator)
+            args += ['--target', name, cp]
+            if (name.startsWith('spigot-')) {
+                args += ['--skip', 'com/mcserver/mcguard/compat/paper/']
+            }
+        }
+        // 18 classpaths overflow the Windows command line: pass them in a java @argfile.
+        def argFile = layout.buildDirectory.file('linkcheck.args').get().asFile
+        argFile.parentFile.mkdirs()
+        argFile.setText(args.collect { '"' + it.toString().replace('\\', '/') + '"' }.join('\n'), 'UTF-8')
+        def proc = new ProcessBuilder([launcher.get().executablePath.asFile.absolutePath, '@' + argFile.absolutePath])
+                .redirectErrorStream(true)
+                .start()
+        proc.inputStream.eachLine { println it }
+        int code = proc.waitFor()
+        if (code != 0) {
+            throw new GradleException("linkCheck failed: the jar would not link on at least one server version (see above).")
+        }
+    }
+}
+
+// Convenience: copy the built jar into a server's plugins folder.
+//   gradlew installToServer -PserverPlugins="C:/path/to/server/plugins"
 tasks.register('installToServer', Copy) {
-    dependsOn 'build'
-    from("${buildDir}/libs") { include "${plugin_id}-${plugin_version}.jar" }
-    into rootProject.file('../../server/plugins')
-    doLast { println "Installed ${plugin_id}-${plugin_version}.jar to server/plugins" }
+    group = 'distribution'
+    description = 'Copies the plugin jar into -PserverPlugins=<dir>.'
+    dependsOn tasks.named('jar')
+    def target = project.findProperty('serverPlugins')
+    onlyIf {
+        if (!target) {
+            logger.lifecycle('installToServer: pass -PserverPlugins=<server>/plugins to choose where the jar goes.')
+            return false
+        }
+        return true
+    }
+    from(tasks.named('jar', Jar).flatMap { it.archiveFile })
+    into(target ?: layout.buildDirectory.dir('install-noop'))
 }

@@ -1,0 +1,240 @@
+# McGuard 2.0 client signatures
+#
+# What McGuard looks for when a player joins. Each signature can match:
+#   brands    - regular expressions tested against the client brand (case-insensitive)
+#   channels  - plugin channels the client registers; * is a wildcard ("fabric-*:*")
+#   keys      - translation keys from the mod's language file (assets/<modid>/lang/en_us.json).
+#               The translation probe asks the client to translate them through a
+#               fake sign: a vanilla client answers with the fallback text, a client
+#               with the mod answers with the mod's own text. Paper only.
+#   keybinds  - keybind ids; a client with the keybind answers with the bound key.
+#
+# A wrong key or channel simply never matches, so missing detections are the
+# only risk of an outdated entry. Pick keys that are unique to the mod.
+#
+# category: client (hacked client), hack (single cheat mod), hider (blocks detection),
+#           mod (harmless mod), loader (mod loader), legit (legitimate client)
+# action:   allow | info | watch | flag | kick | ban
+#   info  = tell staff once         watch = tell staff and add to the watch list
+#   flag  = add violation level     kick/ban = flag, then kick or ban
+#
+# Change actions in game with /mcguard signatures action <id> <action>.
+
+signatures:
+
+  # ------------------------------------------------------------------ hacked clients
+  meteor-client:
+    name: Meteor Client
+    category: client
+    action: kick
+    brands: ['\bmeteor']
+    keys:
+      - key.meteor-client.open-gui
+      - key.meteor-client.open-commands
+      - key.category.meteor-client.meteor-client
+      - key.category.meteor-client
+    keybinds: [key.meteor-client.open-gui]
+    features: [killaura, crystal-aura, xray, esp, freecam, flight, nuker, baritone]
+
+  wurst:
+    name: Wurst
+    category: client
+    action: kick
+    brands: ['\bwurst']
+    keys: [key.wurst.zoom]
+    keybinds: [key.wurst.zoom]
+    features: [killaura, xray, esp, flight, nuker, freecam]
+    note: Wurst 7.41.1+ hides its keys from servers; the behaviour checks still catch its modules.
+
+  liquidbounce:
+    name: LiquidBounce
+    category: client
+    action: kick
+    brands: ['liquid\s*bounce']
+    features: [killaura, scaffold, velocity, esp, flight]
+
+  thunderhack:
+    name: ThunderHack
+    category: client
+    action: kick
+    brands: ['thunder\s*hack']
+    features: [killaura, crystal-aura, esp, flight]
+
+  aristois:
+    name: Aristois
+    category: client
+    action: kick
+    brands: ['aristois']
+    features: [killaura, xray, esp, flight]
+
+  bleachhack:
+    name: BleachHack
+    category: client
+    action: kick
+    brands: ['bleach\s*hack']
+    features: [killaura, esp, flight]
+
+  aoba:
+    name: Aoba
+    category: client
+    action: kick
+    brands: ['\baoba\b']
+
+  shoreline:
+    name: Shoreline
+    category: client
+    action: kick
+    brands: ['shoreline']
+
+  rusherhack:
+    name: RusherHack
+    category: client
+    action: kick
+    brands: ['rusher\s*hack']
+
+  future:
+    name: Future Client
+    category: client
+    action: kick
+    brands: ['future\s*client']
+
+  impact:
+    name: Impact
+    category: client
+    action: kick
+    brands: ['\bimpact\s*client', '^impact$']
+
+  kami:
+    name: KAMI Blue / Lambda
+    category: client
+    action: kick
+    brands: ['kami\s*blue', 'lambda\s*client']
+
+  other-clients:
+    name: Known hacked client (brand)
+    category: client
+    action: kick
+    brands:
+      - '\b(sigma|novoline|vape|astolfo|tenacity|exhibition|zeroday|wolfram|huzuni|nodus|jigsaw|weepcraft|salhack|forgehax|konas|phobos|pyro|3arthh4ck|catalyst|boze|inertia|wurst\+|meteor\+)\b'
+
+  # ------------------------------------------------------------------ single cheat mods
+  freecam:
+    name: Freecam
+    category: hack
+    action: kick
+    keys:
+      - key.freecam.toggle
+      - key.freecam.config.open
+      - key.freecam.controlPlayer.toggle
+    keybinds: [key.freecam.toggle]
+    features: [freecam]
+
+  xray-mod:
+    name: X-ray mod
+    category: hack
+    action: kick
+    keys:
+      - xray.config.toggle
+      - xray.input.toggle
+      - xray.input.gui
+      - key.xray.toggle
+      - keybinding.enable_xray
+    keybinds: [key.xray.toggle]
+    features: [xray]
+
+  world-downloader:
+    name: World Downloader
+    category: hack
+    action: flag
+    channels: ['wdl:*', 'WDL|*']
+    features: [world-download]
+
+  # ------------------------------------------------------------------ minimaps with radar / cave view
+  xaero-minimap:
+    name: Xaero's Minimap / World Map
+    category: mod
+    action: info
+    channels: ['xaerominimap:*', 'xaeroworldmap:*']
+    features: [radar, cave-map]
+    note: Enable client.fairplay to switch its radar and cave mode off.
+
+  journeymap:
+    name: JourneyMap
+    category: mod
+    action: info
+    channels: ['journeymap:*']
+    features: [radar, cave-map]
+
+  voxelmap:
+    name: VoxelMap
+    category: mod
+    action: info
+    channels: ['voxelmap:*']
+    features: [radar, cave-map]
+
+  # ------------------------------------------------------------------ loaders and legitimate clients
+  fabric:
+    name: Fabric
+    category: loader
+    action: allow
+    channels: ['fabric:*', 'fabric-*:*']
+    keys: [pack.source.fabricmod]
+
+  forge:
+    name: Forge
+    category: loader
+    action: allow
+    channels: ['fml:*', 'forge:*']
+    keys: [fml.menu.mods]
+
+  neoforge:
+    name: NeoForge
+    category: loader
+    action: allow
+    channels: ['neoforge:*']
+
+  lunar:
+    name: Lunar Client
+    category: legit
+    action: allow
+    brands: ['lunarclient']
+    channels: ['lunar:*', 'lunarclient:*']
+
+  badlion:
+    name: Badlion Client
+    category: legit
+    action: allow
+    brands: ['badlion']
+    channels: ['badlion:*']
+
+  labymod:
+    name: LabyMod
+    category: legit
+    action: allow
+    brands: ['labymod']
+    channels: ['labymod3:*', 'labymod:*']
+
+  feather:
+    name: Feather Client
+    category: legit
+    action: allow
+    brands: ['feather']
+
+  essential:
+    name: Essential
+    category: mod
+    action: allow
+    channels: ['essential:*']
+
+  voice-chat:
+    name: Simple Voice Chat
+    category: mod
+    action: allow
+    channels: ['voicechat:*']
+    keys: [key.push_to_talk]
+
+  replay-mod:
+    name: ReplayMod
+    category: mod
+    action: allow
+    channels: ['replaymod:*']
