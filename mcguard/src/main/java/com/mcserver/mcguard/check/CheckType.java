@@ -19,6 +19,8 @@ public enum CheckType {
     NOSLOW("noslow", "NoSlow", CheckCategory.MOVEMENT, 0.8, "Full speed while eating, drinking, blocking or drawing a bow"),
     VEHICLE("vehicle", "Vehicle", CheckCategory.MOVEMENT, 1.0, "Boat/horse flight and impossible vehicle movement"),
     PHASE("phase", "Phase", CheckCategory.MOVEMENT, 1.5, "Moving into or through solid blocks"),
+    FASTCLIMB("fastclimb", "FastClimb", CheckCategory.MOVEMENT, 1.0, "Climbing ladders, vines and weeping/twisting vines faster than 0.12 blocks per tick"),
+    NOWEB("noweb", "NoWeb", CheckCategory.MOVEMENT, 1.0, "Moving at normal speed inside cobwebs"),
     // --- combat -------------------------------------------------------------------
     REACH("reach", "Reach", CheckCategory.COMBAT, 1.3, "Hitting from further than the interaction range (lag compensated)"),
     KILLAURA("killaura", "KillAura", CheckCategory.COMBAT, 1.4, "Hitting entities the player is not looking at"),
@@ -29,12 +31,15 @@ public enum CheckType {
     CRITICALS("criticals", "Criticals", CheckCategory.COMBAT, 1.0, "Critical hits without a real jump"),
     VELOCITY("velocity", "Velocity", CheckCategory.COMBAT, 1.2, "Ignoring or reducing knockback (anti-KB)"),
     FASTUSE("fastuse", "FastUse", CheckCategory.COMBAT, 1.0, "Eating, drinking or drawing bows faster than possible"),
+    AUTOTOTEM("autototem", "AutoTotem", CheckCategory.COMBAT, 1.5, "Refilling the offhand totem faster than a human can react after a pop"),
+    CRYSTALAURA("crystalaura", "CrystalAura", CheckCategory.COMBAT, 1.5, "Breaking end crystals before the client could see them (ID prediction) or at inhuman rates"),
     // --- world --------------------------------------------------------------------
     FASTBREAK("fastbreak", "FastBreak", CheckCategory.WORLD, 1.0, "Breaking blocks faster than the tool/effects allow"),
     NUKER("nuker", "Nuker", CheckCategory.WORLD, 1.3, "Breaking many blocks at once, behind the player or out of reach"),
     FASTPLACE("fastplace", "FastPlace", CheckCategory.WORLD, 1.0, "Placing blocks faster than the client allows"),
     SCAFFOLD("scaffold", "Scaffold", CheckCategory.WORLD, 1.2, "Placing blocks against faces the player cannot see or is not looking at"),
     GHOSTHAND("ghosthand", "GhostHand", CheckCategory.WORLD, 1.2, "Opening, using or breaking blocks through walls"),
+    AIRPLACE("airplace", "AirPlace", CheckCategory.WORLD, 1.2, "Placing blocks against air, with nothing to click on"),
     // --- x-ray / esp --------------------------------------------------------------
     XRAY("xray", "X-Ray", CheckCategory.VISION, 1.2, "Ore ratios and tunnels that turn straight to hidden ores"),
     BAIT("bait", "X-Ray Bait", CheckCategory.VISION, 2.0, "Mining toward fake ores/chests only an X-ray client or X-ray resource pack can see"),

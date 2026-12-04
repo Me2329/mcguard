@@ -3,6 +3,7 @@ package com.mcserver.mcguard;
 import com.mcserver.mcguard.check.CheckType;
 import com.mcserver.mcguard.check.CombatChecks;
 import com.mcserver.mcguard.check.FloodGuard;
+import com.mcserver.mcguard.check.HackChecks;
 import com.mcserver.mcguard.check.MovementChecks;
 import com.mcserver.mcguard.check.PlayerChecks;
 import com.mcserver.mcguard.check.WorldChecks;
@@ -23,6 +24,7 @@ import com.mcserver.mcguard.data.RecordStore;
 import com.mcserver.mcguard.esp.EspEngine;
 import com.mcserver.mcguard.listener.CombatListener;
 import com.mcserver.mcguard.listener.CoreListener;
+import com.mcserver.mcguard.listener.HackListener;
 import com.mcserver.mcguard.listener.InventoryListener;
 import com.mcserver.mcguard.listener.MovementListener;
 import com.mcserver.mcguard.listener.WorldListener;
@@ -95,6 +97,7 @@ public class McGuardPlugin extends JavaPlugin {
     private MovementChecks movement;
     private CombatChecks combat;
     private WorldChecks world;
+    private HackChecks hacks;
     private PlayerChecks playerChecks;
     private FloodGuard flood;
     private XrayEngine xray;
@@ -153,6 +156,7 @@ public class McGuardPlugin extends JavaPlugin {
         movement = new MovementChecks(this);
         combat = new CombatChecks(this);
         world = new WorldChecks(this);
+        hacks = new HackChecks(this);
         playerChecks = new PlayerChecks(this);
         flood = new FloodGuard(this);
         xray = new XrayEngine(this);
@@ -206,6 +210,7 @@ public class McGuardPlugin extends JavaPlugin {
         pm.registerEvents(new MovementListener(this), this);
         pm.registerEvents(new CombatListener(this, Platform.PRE_ATTACK_EVENT), this);
         pm.registerEvents(new WorldListener(this), this);
+        pm.registerEvents(new HackListener(this), this);
         pm.registerEvents(new InventoryListener(this), this);
         pm.registerEvents(new LoginGuard(this), this);
         ClientListener clientListener = new ClientListener(this, client);
@@ -438,6 +443,7 @@ public class McGuardPlugin extends JavaPlugin {
     public MovementChecks movement() { return movement; }
     public CombatChecks combat() { return combat; }
     public WorldChecks world() { return world; }
+    public HackChecks hacks() { return hacks; }
     public PlayerChecks playerChecks() { return playerChecks; }
     public FloodGuard flood() { return flood; }
     public XrayEngine xray() { return xray; }

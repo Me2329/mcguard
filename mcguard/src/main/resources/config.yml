@@ -406,6 +406,35 @@ checks:
     punish: none
     punish-vl: 0.0
     buffer: 0.0
+  # FastClimb: Climbing ladders, vines and weeping/twisting vines faster than 0.12 blocks per tick
+  fastclimb:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # extra blocks of rise allowed on top of a jump plus 0.1176 blocks per move
+    margin: 0.4
+    # moves on the ladder before the climb is judged
+    min-moves: 5
+    buffer: 0.0
+  # NoWeb: Moving at normal speed inside cobwebs
+  noweb:
+    enabled: true
+    weight: 1.0
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # blocks per move allowed inside a cobweb at normal walking speed (scaled by speed effects)
+    max-speed: 0.1
+    margin: 0.04
+    # blocks per move up or down allowed inside a cobweb
+    max-vertical: 0.12
+    buffer: 3.0
 
   # ---------------------------------------------------------------- combat
   # Reach: Hitting from further than the interaction range (lag compensated)
@@ -533,6 +562,36 @@ checks:
     max-bow-per-second: 8.0
     max-throws-per-second: 25.0
     buffer: 1.0
+  # AutoTotem: Refilling the offhand totem faster than a human can react after a pop
+  autototem:
+    enabled: true
+    weight: 1.5
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # fastest a human can refill the offhand after a totem pops (needs a round trip plus reaction)
+    min-refill-ms: 150
+    buffer: 1.0
+  # CrystalAura: Breaking end crystals before the client could see them (ID prediction) or at inhuman rates
+  crystalaura:
+    enabled: true
+    weight: 1.5
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # a crystal hit sooner than ping x this after it appeared was aimed at an entity the client could not see yet
+    ping-factor: 0.5
+    margin-ms: 20
+    # id prediction is only judged above this ping (below it the timing cannot tell)
+    min-ping: 60
+    predict-buffer: 1.0
+    # crystals a player may break per second before it counts as an auto crystal
+    max-per-second: 12.0
+    rate-buffer: 2.0
 
   # ---------------------------------------------------------------- world
   # FastBreak: Breaking blocks faster than the tool/effects allow
@@ -601,6 +660,17 @@ checks:
     punish-vl: 0.0
     buffer: 2.0
     container-buffer: 0.0
+  # AirPlace: Placing blocks against air, with nothing to click on
+  airplace:
+    enabled: true
+    weight: 1.2
+    sensitivity: 1.0
+    alert: true
+    cancel: true
+    punish: none
+    punish-vl: 0.0
+    # mid-air placements forgiven before flagging (block-break races can cause one)
+    buffer: 1.0
 
   # ---------------------------------------------------------------- vision
   # X-Ray: Ore ratios and tunnels that turn straight to hidden ores

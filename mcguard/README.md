@@ -13,7 +13,7 @@ No NMS, no ProtocolLib, no client mod: players join with whatever client they ha
 
 | Area | 2.0 |
 |---|---|
-| Checks | **38** (was 13): movement, combat, world, vision (X-ray, bait, ESP), player, client and network |
+| Checks | **43** (was 13): movement, combat, world, vision (X-ray, bait, ESP), player, client and network |
 | Join-time client scan | hacked clients and single cheat mods detected **when the player joins** (brand, plugin channels, translation/keybind probe) against 29 editable signatures |
 | X-ray | ore-ratio + tunnel analysis **and** fake-ore bait that only an X-ray client *or an X-ray resource pack* can see |
 | ESP | live tracking of players aiming at / following targets hidden behind walls |
@@ -27,10 +27,10 @@ No NMS, no ProtocolLib, no client mod: players join with whatever client they ha
 ## Detection overview
 
 **Movement** - Speed, Flight, Glide (elytra), NoFall, InvalidMove, Step, Jesus,
-Spider, Timer, NoSlow, Vehicle, Phase.
+Spider, Timer, NoSlow, Vehicle, Phase, FastClimb, NoWeb.
 **Combat** - Reach, KillAura, MultiAura, WallHit, Aim, AutoClicker, Criticals,
-Velocity (anti-KB), FastUse.
-**World** - FastBreak, Nuker, FastPlace, Scaffold, GhostHand.
+Velocity (anti-KB), FastUse, AutoTotem, CrystalAura.
+**World** - FastBreak, Nuker, FastPlace, Scaffold, GhostHand, AirPlace.
 **Vision** - X-Ray (statistics), X-Ray Bait (fake ores), ESP.
 **Player** - BadPackets, InventoryMove, ChestStealer, Spam, PacketFlood, Exploit.
 **Client** - ClientBrand, ClientMods. **Network** - Bot.
@@ -38,6 +38,16 @@ Velocity (anti-KB), FastUse.
 Every check has `enabled`, `weight`, `sensitivity`, `alert`, `cancel`, `punish`
 and `punish-vl`, plus its own parameters, all changeable live:
 `/mcguard check set reach margin 0.3`.
+
+### New in 2.0: hack modules with a hard server-side trace
+
+| Check | Hack module | How it is caught |
+|---|---|---|
+| **FastClimb** | FastLadder / ReverseStep | vanilla climbs exactly 0.1176 blocks per tick; a faster climb is set back to where it started |
+| **NoWeb** | NoWeb / AntiCobweb | cobwebs scale movement to 25 % sideways and 5 % vertically |
+| **AirPlace** | AirPlace | a block placed against air or with no neighbour - no client can click nothing |
+| **AutoTotem** | AutoTotem / OffhandTotem | the offhand refilled faster than a human can see the pop and react (< 150 ms) |
+| **CrystalAura** | CrystalAura / AutoCrystal | a crystal hit before its spawn could reach the client (entity-ID prediction), or > 12 breaks per second |
 
 ### Join-time hacked-client scan
 
@@ -107,7 +117,7 @@ IP-bans loopback addresses, but per-IP protection then cannot work.
 ## Compatibility, verified
 
 `gradlew linkCheck` walks every class, method and field reference in the jar
-(19 000+) and resolves it against each server API the way the JVM does at runtime:
+(19 600+) and resolves it against each server API the way the JVM does at runtime:
 
 Paper 1.20.1, 1.20.4, 1.20.6, 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2, 26.2, 26.3 ·
 Folia 26.3 · Purpur 26.3 · Spigot 1.20.1, 1.20.4, 1.21.1, 1.21.11, 26.1.2, 26.3.
@@ -118,7 +128,7 @@ live in `compat.paper` and are only loaded on Paper-based servers.
 ## Build from source
 
 ```
-./gradlew build        # compile with -Werror, run the 41 MockBukkit tests -> build/libs/mcguard-2.0.0.jar
+./gradlew build        # compile with -Werror, run the 52 MockBukkit tests -> build/libs/mcguard-2.0.0.jar
 ./gradlew linkCheck    # needs a JDK 26 (or -PlinkCheckJava=25)
 ./gradlew installToServer -PserverPlugins="C:/path/to/server/plugins"
 ```

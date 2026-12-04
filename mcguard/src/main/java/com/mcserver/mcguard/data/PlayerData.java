@@ -83,6 +83,7 @@ public final class PlayerData {
     public final Inv inv = new Inv();
     public final ClientProfile client = new ClientProfile();
     public final Flood flood = new Flood();
+    public final Hacks hacks = new Hacks();
 
     public PlayerData(UUID uuid, String name, boolean bedrock) {
         this.uuid = uuid;
@@ -523,6 +524,28 @@ public final class PlayerData {
         public String openType = "";
         /** Horizontal distance walked on the ground with the container open, after the grace period. */
         public double drift;
+    }
+
+    /** State for AutoTotem, CrystalAura, AirPlace, FastClimb and NoWeb (player's own thread). */
+    public static final class Hacks {
+        // fast climb: rise since the climb started, in move events
+        public boolean climbing;
+        public double climbStartY;
+        public Location climbFrom;
+        public int climbEvents;
+        public double climbBuffer;
+        // no web
+        public double webBuffer;
+        // air place
+        public double airPlaceBuffer;
+        // auto totem
+        public long totemPopAt;
+        public boolean totemWatch;
+        public double totemBuffer;
+        // crystal aura
+        public final RateCounter crystalBreaks = new RateCounter(1000L, 10);
+        public double crystalRateBuffer;
+        public double crystalPredictBuffer;
     }
 
     /** Packet/event flood counters (used from several threads). */
