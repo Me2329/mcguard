@@ -5,7 +5,7 @@ Server-side anticheat and anti-bot plugin for the whole Bukkit family.
 Purpur, Pufferfish, Folia and their forks (Leaf, hybrids such as Arclight/Mohist).
 No NMS, no ProtocolLib, no client mod: players join with whatever client they have.
 
-📖 **Wiki:** https://mcguard-source-wiki.netlify.app · 📋 **All 238 commands:** [docs/COMMANDS.md](docs/COMMANDS.md)
+📖 **Wiki:** https://mcguard-source-wiki.netlify.app · 📋 **All 258 commands:** [docs/COMMANDS.md](docs/COMMANDS.md)
 
 ---
 
@@ -18,8 +18,9 @@ No NMS, no ProtocolLib, no client mod: players join with whatever client they ha
 | X-ray | ore-ratio + tunnel analysis **and** fake-ore bait that only an X-ray client *or an X-ray resource pack* can see |
 | ESP | live tracking of players aiming at / following targets hidden behind walls |
 | Attacks | live bot/join-flood, ping-flood, packet-flood and network-saturation detection, automatic attack mode, temporary firewall, incident history |
-| Commands | **238** subcommands (was 6), with typo-tolerant values (`flase`, `ture`, `on`, `no`…) |
+| Commands | **258** subcommands (was 6), with typo-tolerant values (`flase`, `ture`, `on`, `no`…) |
 | Who is checked | `/mcguard applies to op false` style targeting for ops, staff, creative, flight, Bedrock, per check and per player |
+| Staff roles | Owner / Admin / Mod / Helper / Trial Helper (and your own) shown as tags in public chat and staff chat, matched from LuckPerms groups |
 | Compatibility | proven by an automated link check against 18 server APIs (see below) |
 
 ---
@@ -111,6 +112,37 @@ IP-bans loopback addresses, but per-IP protection then cannot work.
 | `mcguard.alerts` / `mcguard.notify.attack` | op | receive alerts / attack updates |
 | `mcguard.command.<path>` | - | allow or deny one command (`mcguard.command.attack.end`) |
 | `mcguard.bypass` / `mcguard.bypass.<check>` | false | skip all / one check (never automatic for ops) |
+| `mcguard.role.<id>` | false | gives that staff role (`mcguard.role.trial-helper`) |
+
+### Staff roles in chat
+
+Staff get a tag in front of their messages in the normal server chat:
+
+```
+[Trial Helper] <Steve> hi, need help?
+[Mod] <Alex> please stop spamming
+```
+
+The default roles are **Owner, Admin, Mod, Helper and Trial Helper**. They live in
+`plugins/McGuard/roles.yml`. A player gets the highest-priority role that matches one of these:
+
+* **LuckPerms group**: being in group `trial-helper` gives role `trial-helper` (`/lp user Steve parent add trial-helper`).
+* **Permission**: `mcguard.role.<id>`.
+* **Command**: `/mcguard role assign Steve trial-helper`.
+
+Being op does not give a role. Manage roles in-game:
+
+| Command | |
+|---|---|
+| `/mcguard role list` / `role online` / `role of <player>` | see roles and who has them |
+| `/mcguard role create <id> <priority> <display>` | e.g. `role create builder 30 &d[Builder]` |
+| `/mcguard role display\|priority\|group\|rename\|delete <role> …` | edit a role |
+| `/mcguard role preview <role>` | show how the tag looks in chat |
+| `/mcguard roleconfig chat-tags false` | stop McGuard from adding tags to public chat |
+
+The tag is added last, on top of whatever format your chat plugin uses. If
+LuckPerms prefixes already show through EssentialsX Chat or another chat plugin,
+turn `chat-tags` off to avoid showing the role twice.
 
 ---
 

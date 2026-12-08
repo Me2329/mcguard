@@ -1,6 +1,6 @@
 # McGuard command reference
 
-Generated from the plugin's command registry: 238 commands. Aliases: `/mcguard`, `/mcg`, `/anticheat`.
+Generated from the plugin's command registry: 258 commands. Aliases: `/mcguard`, `/mcg`, `/anticheat`.
 
 Levels: **view** = `mcguard.use`, **staff** = `mcguard.staff`, **admin** = `mcguard.admin`. Every command also has its own node `mcguard.command.<path>` (spaces become dots).
 
@@ -116,6 +116,31 @@ Levels: **view** = `mcguard.use`, **staff** = `mcguard.staff`, **admin** = `mcgu
 | `/mcguard alertconfig clickable [true\|false]` | admin | Click an alert to teleport/inspect |
 | `/mcguard alertconfig console [true\|false]` | admin | Also print alerts to the console |
 | `/mcguard alertconfig format [text]` | admin | Alert text; placeholders {player} {check} {detail} {vl} {ping} {trust} |
+
+## roles (20)
+
+| Command | Level | What it does |
+|---|---|---|
+| `/mcguard role list` | view | Lists the staff roles, highest first |
+| `/mcguard role info <role>` | view | Shows one role: tag, priority, group, permission and who has it |
+| `/mcguard role of [player]` | view | Shows a player's staff role and where it comes from |
+| `/mcguard role online` | view | Online staff grouped by role |
+| `/mcguard role preview <role> [message]` | view | Shows how a role's tag looks in chat |
+| `/mcguard role assigned` | view | Players given a role with /mcguard role assign |
+| `/mcguard role assign <player> <role>` | admin | Gives an online player a role (stored in roles.yml) |
+| `/mcguard role unassign <player>` | admin | Removes a role given with /mcguard role assign |
+| `/mcguard role create <id> <priority> <display>` | admin | Creates a role, e.g. role create trial-mod 50 &d[Trial Mod] |
+| `/mcguard role delete <role>` | admin | Deletes a role and its command assignments |
+| `/mcguard role display <role> <display>` | admin | Changes a role's tag text (& colour codes) |
+| `/mcguard role priority <role> <priority>` | admin | Sets which role wins when a player has several (higher wins) |
+| `/mcguard role group <role> <group\|none>` | admin | Links a role to a permission group (LuckPerms group name) |
+| `/mcguard role rename <role> <new-id>` | admin | Renames a role id (keeps assignments) |
+| `/mcguard role defaults` | admin | Restores the default roles (Owner, Admin, Mod, Helper, Trial Helper) |
+| `/mcguard role reload` | admin | Reloads roles.yml |
+| `/mcguard roleconfig enabled [true\|false]` | admin | Turns staff roles on or off |
+| `/mcguard roleconfig chat-tags [true\|false]` | admin | Shows the role tag in front of staff messages in public chat |
+| `/mcguard roleconfig staff-chat-tags [true\|false]` | admin | Shows role tags in /mcguard staffchat and /mcguard staff |
+| `/mcguard roleconfig chat-format [format]` | admin | Where the tag goes in public chat; {tag} is the role's text |
 
 ## punish (20)
 

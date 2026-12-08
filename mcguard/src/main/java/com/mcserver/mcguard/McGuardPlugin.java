@@ -39,6 +39,8 @@ import com.mcserver.mcguard.platform.TaskHandle;
 import com.mcserver.mcguard.platform.TickMonitor;
 import com.mcserver.mcguard.violation.AlertService;
 import com.mcserver.mcguard.violation.PunishmentService;
+import com.mcserver.mcguard.staff.StaffRoles;
+import com.mcserver.mcguard.util.Text;
 import com.mcserver.mcguard.violation.StaffPrefs;
 import com.mcserver.mcguard.violation.ViolationLogger;
 import com.mcserver.mcguard.violation.ViolationManager;
@@ -87,6 +89,7 @@ public class McGuardPlugin extends JavaPlugin {
     private AlertService alerts;
     private PunishmentService punishments;
     private StaffPrefs staff;
+    private StaffRoles roles;
     private ViolationLogger logger;
     private Webhook webhook;
     private BanStore bans;
@@ -143,6 +146,7 @@ public class McGuardPlugin extends JavaPlugin {
         players = new PlayerDataManager();
         records = new RecordStore(this);
         staff = new StaffPrefs(this);
+        roles = new StaffRoles(this);
         logger = new ViolationLogger(this);
         webhook = new Webhook(this);
         alerts = new AlertService(this);
@@ -169,6 +173,8 @@ public class McGuardPlugin extends JavaPlugin {
         client = new ClientIntel(this, signatures);
 
         staff.load();
+        roles.load();
+        for (String w : roles.warnings()) getLogger().warning("roles.yml: " + w);
         bans.load();
         firewall.load();
         records.indexAsync();
@@ -434,6 +440,20 @@ public class McGuardPlugin extends JavaPlugin {
     public AlertService alerts() { return alerts; }
     public PunishmentService punishments() { return punishments; }
     public StaffPrefs staff() { return staff; }
+    public StaffRoles roles() { return roles; }
+
+    /**
+     * The public chat prefix for a player ("" for none): the role tag placed in
+     * staff-roles.chat-format, followed by a colour reset. Safe on async threads.
+     */
+    public String chatTag(Player p) {
+        Settings s = settings();
+        if (s == null || roles == null || !s.rolesEnabled || !s.roleChatTags) return "";
+        StaffRoles.Role r = roles.of(p);
+        if (r == null) return "";
+        return Text.color(s.roleChatFormat.replace("{tag}", r.display + "&r"));
+    }
+
     public ViolationLogger logger() { return logger; }
     public Webhook webhook() { return webhook; }
     public BanStore bans() { return bans; }

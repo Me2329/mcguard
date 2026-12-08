@@ -246,6 +246,19 @@ mute:
     - say
     - mail
 
+# Staff roles (Owner, Admin, Mod, Helper, Trial Helper, ...). The roles live in
+# roles.yml; manage them with /mcguard role ... A player gets a role from
+# /mcguard role assign, the permission mcguard.role.<id>, or their permission
+# group (LuckPerms: being in group "trial-helper" matches role trial-helper).
+staff-roles:
+  enabled: true
+  # put the role tag in front of staff messages in the normal server chat
+  chat-tags: true
+  # show the role tag in /mcguard staffchat and /mcguard staff
+  staff-chat-tags: true
+  # how the tag is placed in public chat; {tag} is the role's display text
+  chat-format: "{tag} "
+
 # =============================================================================
 # Checks
 # =============================================================================

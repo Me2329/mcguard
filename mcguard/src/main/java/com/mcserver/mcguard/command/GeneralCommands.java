@@ -61,6 +61,7 @@ final class GeneralCommands {
         cmd.add(cat, "reload", "", Sub.Level.ADMIN, "Reloads config.yml and signatures.yml", c -> {
             plugin.configs().load();
             plugin.signatures().load();
+            plugin.roles().load();
             plugin.violations().invalidateAll();
             List<String> warnings = new ArrayList<>(plugin.configs().warnings());
             warnings.addAll(plugin.signatures().warnings());

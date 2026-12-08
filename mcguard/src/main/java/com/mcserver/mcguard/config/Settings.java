@@ -142,6 +142,11 @@ public final class Settings {
     public final String muteMessage;
     public final List<String> muteBlockedCommands;
 
+    public final boolean rolesEnabled;
+    public final boolean roleChatTags;
+    public final boolean roleStaffChatTags;
+    public final String roleChatFormat;
+
     private final EnumMap<CheckType, CheckConfig> checks = new EnumMap<>(CheckType.class);
 
     public Settings(FileConfiguration c) {
@@ -287,6 +292,12 @@ public final class Settings {
         freezeQuitCommands = Collections.unmodifiableList(new ArrayList<>(c.getStringList("freeze.quit-commands")));
         muteMessage = c.getString("mute.message", "&cYou are muted for &f{time}&c. &8Reason: &7{reason}");
         muteBlockedCommands = lowerList(c.getStringList("mute.blocked-commands"));
+
+        rolesEnabled = c.getBoolean("staff-roles.enabled", true);
+        roleChatTags = c.getBoolean("staff-roles.chat-tags", true);
+        roleStaffChatTags = c.getBoolean("staff-roles.staff-chat-tags", true);
+        String fmt = c.getString("staff-roles.chat-format", "{tag} ");
+        roleChatFormat = fmt == null || !fmt.contains("{tag}") ? "{tag} " : fmt;
 
         for (CheckType t : CheckType.values()) {
             checks.put(t, new CheckConfig(t, c.getConfigurationSection("checks." + t.id)));

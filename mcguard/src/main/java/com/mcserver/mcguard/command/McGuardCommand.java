@@ -41,6 +41,7 @@ public final class McGuardCommand implements TabExecutor {
         category("applies", "Who checks apply to");
         category("players", "Players & violations");
         category("staff", "Staff alerts & watching");
+        category("roles", "Staff roles & chat tags");
         category("punish", "Punishments");
         category("moderation", "Freeze & mute");
         category("client", "Client & hack-mod scanner");
@@ -89,6 +90,7 @@ public final class McGuardCommand implements TabExecutor {
         CheckCommands.register(this, plugin);
         PlayerCommands.register(this, plugin);
         StaffCommands.register(this, plugin);
+        RoleCommands.register(this, plugin);
         PunishCommands.register(this, plugin);
         ClientCommands.register(this, plugin);
         VisionCommands.register(this, plugin);

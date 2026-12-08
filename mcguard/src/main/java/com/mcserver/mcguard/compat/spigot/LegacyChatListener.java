@@ -27,6 +27,18 @@ public final class LegacyChatListener implements Listener {
         }
     }
 
+    /** Puts the staff role tag in front of the chat format; runs after other chat plugins. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onChatTag(AsyncPlayerChatEvent event) {
+        String tag = plugin.chatTag(event.getPlayer());
+        if (tag.isEmpty()) return;
+        try {
+            event.setFormat(tag.replace("%", "%%") + event.getFormat());
+        } catch (RuntimeException ignored) {
+            // another plugin left an invalid format; keep theirs
+        }
+    }
+
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onTab(TabCompleteEvent event) {
         if (event.getSender() instanceof Player && plugin.playerChecks().onTabComplete((Player) event.getSender())) {

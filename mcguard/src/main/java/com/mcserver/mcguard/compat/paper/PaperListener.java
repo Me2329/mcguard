@@ -4,7 +4,10 @@ import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
 import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 import com.mcserver.mcguard.McGuardPlugin;
+import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -26,6 +29,20 @@ public final class PaperListener implements Listener {
         if (plugin.playerChecks().onChat(p, PaperFeatures.plain(event.message()))) {
             event.setCancelled(true);
         }
+    }
+
+    /**
+     * Puts the staff role tag in front of the rendered chat line. Runs last so it
+     * wraps whatever renderer other chat plugins installed.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onChatTag(AsyncChatEvent event) {
+        String tag = plugin.chatTag(event.getPlayer());
+        if (tag.isEmpty()) return;
+        Component prefix = LegacyComponentSerializer.legacySection().deserialize(tag);
+        ChatRenderer previous = event.renderer();
+        event.renderer((source, displayName, message, viewer) ->
+                Component.empty().append(prefix).append(previous.render(source, displayName, message, viewer)));
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

@@ -141,7 +141,9 @@ final class StaffCommands {
         cmd.add(cat, "staffchat", "<message>", Sub.Level.VIEW, "Sends a message to all online staff", c -> {
             String msg = c.rest(0, null);
             if (msg == null) throw c.usage("missing message");
-            String line = Text.color("&8[&bStaff&8] &f" + c.by() + "&8: &7") + Text.sanitize(msg, 256);
+            Player from = c.sender instanceof Player ? (Player) c.sender : null;
+            String line = Text.color("&8[&bStaff&8] ") + RoleCommands.staffTag(plugin, from)
+                    + Text.color("&f" + c.by() + "&8: &7") + Text.sanitize(msg, 256);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.hasPermission("mcguard.staff") || p.hasPermission(AlertService.PERM_ALERTS)) p.sendMessage(line);
             }
@@ -152,11 +154,13 @@ final class StaffCommands {
             c.header("Online staff");
             int n = 0;
             for (Player p : Bukkit.getOnlinePlayers()) {
-                if (!p.hasPermission(AlertService.PERM_ALERTS)) continue;
+                boolean alerts = p.hasPermission(AlertService.PERM_ALERTS);
+                String tag = RoleCommands.staffTag(plugin, p);
+                if (!alerts && tag.isEmpty()) continue;
                 n++;
                 StaffPrefs.Pref pref = plugin.staff().peek(p.getUniqueId());
-                boolean on = pref == null || pref.alerts;
-                c.line("&f" + p.getName() + " &7alerts " + Text.onOff(on));
+                boolean on = alerts && (pref == null || pref.alerts);
+                c.line(tag + Text.color("&f" + p.getName() + " &7alerts ") + Text.onOff(on));
             }
             if (n == 0) c.line("No staff online.");
         });
