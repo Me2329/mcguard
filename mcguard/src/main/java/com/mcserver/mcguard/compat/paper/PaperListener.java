@@ -6,6 +6,8 @@ import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 import com.mcserver.mcguard.McGuardPlugin;
 import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.command.CommandSender;
@@ -43,6 +45,23 @@ public final class PaperListener implements Listener {
         ChatRenderer previous = event.renderer();
         event.renderer((source, displayName, message, viewer) ->
                 Component.empty().append(prefix).append(previous.render(source, displayName, message, viewer)));
+    }
+
+    /** "[Mod] Alex joined the game" */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onJoinTag(PlayerJoinEvent event) {
+        String tag = plugin.joinTag(event.getPlayer());
+        Component msg = event.joinMessage();
+        if (tag.isEmpty() || msg == null) return;
+        event.joinMessage(Component.empty().append(LegacyComponentSerializer.legacySection().deserialize(tag)).append(msg));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onQuitTag(PlayerQuitEvent event) {
+        String tag = plugin.joinTag(event.getPlayer());
+        Component msg = event.quitMessage();
+        if (tag.isEmpty() || msg == null) return;
+        event.quitMessage(Component.empty().append(LegacyComponentSerializer.legacySection().deserialize(tag)).append(msg));
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

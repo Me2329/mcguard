@@ -40,6 +40,8 @@ public final class StaffRoles {
     private static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,32}");
     private static final Pattern GROUP = Pattern.compile("[A-Za-z0-9_.-]{1,48}");
     private static final int MAX_DISPLAY = 64;
+    /** Access levels a role can grant, lowest first. */
+    public static final List<String> ACCESS = List.of("none", "view", "staff", "admin");
 
     /** One role. Immutable; edits replace the instance. */
     public static final class Role {
@@ -47,12 +49,19 @@ public final class StaffRoles {
         public final String display;
         public final String group;
         public final int priority;
+        /** McGuard access this role grants: none, view, staff or admin. */
+        public final String access;
 
-        Role(String id, String display, String group, int priority) {
+        Role(String id, String display, String group, int priority, String access) {
             this.id = id;
             this.display = display;
             this.group = group;
             this.priority = priority;
+            this.access = access;
+        }
+
+        Role with(String display, String group, int priority, String access) {
+            return new Role(id, display, group, priority, access);
         }
 
         /** The coloured tag, e.g. "§e[Trial Helper]". */
@@ -121,7 +130,14 @@ public final class StaffRoles {
                     group = null;
                 }
                 int priority = Math.max(0, Math.min(1000, rs.getInt(k + ".priority", 0)));
-                r.put(id, new Role(id, display, group == null ? null : group.toLowerCase(Locale.ROOT), priority));
+                String fallback = "none";
+                for (Role d : defaults()) if (d.id.equals(id)) fallback = d.access;
+                String access = rs.getString(k + ".access", fallback).toLowerCase(Locale.ROOT);
+                if (!ACCESS.contains(access)) {
+                    warnings.add("role '" + k + "': access must be one of " + ACCESS + ", not '" + access + "'");
+                    access = "none";
+                }
+                r.put(id, new Role(id, display, group == null ? null : group.toLowerCase(Locale.ROOT), priority, access));
             }
         }
         ConfigurationSection as = y.getConfigurationSection("assigned");
@@ -153,6 +169,7 @@ public final class StaffRoles {
             y.set("roles." + r.id + ".display", r.display);
             y.set("roles." + r.id + ".group", r.group == null ? "none" : r.group);
             y.set("roles." + r.id + ".priority", r.priority);
+            y.set("roles." + r.id + ".access", r.access);
         }
         for (Map.Entry<UUID, String> e : assigned.entrySet()) {
             y.set("assigned." + e.getKey() + ".role", e.getValue());
@@ -161,6 +178,8 @@ public final class StaffRoles {
         final String data = y.saveToString();
         final File target = file;
         plugin.io(() -> write(target, data));
+        RoleSync sync = plugin.roleSync();
+        if (sync != null) sync.refreshAll();
     }
 
     private static void write(File target, String data) {
@@ -181,11 +200,11 @@ public final class StaffRoles {
 
     private static List<Role> defaults() {
         List<Role> l = new ArrayList<>();
-        l.add(new Role("owner", "&4&l[Owner]", "owner", 100));
-        l.add(new Role("admin", "&c[Admin]", "admin", 80));
-        l.add(new Role("mod", "&9[Mod]", "mod", 60));
-        l.add(new Role("helper", "&a[Helper]", "helper", 40));
-        l.add(new Role("trial-helper", "&e[Trial Helper]", "trial-helper", 20));
+        l.add(new Role("owner", "&4&l[Owner]", "owner", 100, "admin"));
+        l.add(new Role("admin", "&c[Admin]", "admin", 80, "admin"));
+        l.add(new Role("mod", "&9[Mod]", "mod", 60, "staff"));
+        l.add(new Role("helper", "&a[Helper]", "helper", 40, "view"));
+        l.add(new Role("trial-helper", "&e[Trial Helper]", "trial-helper", 20, "view"));
         return l;
     }
 
@@ -305,7 +324,7 @@ public final class StaffRoles {
         String id = validId(rawId);
         if (roles.containsKey(id)) throw new IllegalArgumentException("Role '" + id + "' already exists.");
         if (roles.size() >= 64) throw new IllegalArgumentException("At most 64 roles.");
-        Role r = new Role(id, clip(display), id, Math.max(0, Math.min(1000, priority)));
+        Role r = new Role(id, clip(display), id, Math.max(0, Math.min(1000, priority)), "none");
         put(r);
         return r;
     }
@@ -329,14 +348,14 @@ public final class StaffRoles {
 
     public synchronized Role display(String id, String display) {
         Role r = require(id);
-        Role nr = new Role(r.id, clip(display), r.group, r.priority);
+        Role nr = r.with(clip(display), r.group, r.priority, r.access);
         put(nr);
         return nr;
     }
 
     public synchronized Role priority(String id, int priority) {
         Role r = require(id);
-        Role nr = new Role(r.id, r.display, r.group, Math.max(0, Math.min(1000, priority)));
+        Role nr = r.with(r.display, r.group, Math.max(0, Math.min(1000, priority)), r.access);
         put(nr);
         return nr;
     }
@@ -345,9 +364,26 @@ public final class StaffRoles {
         Role r = require(id);
         String g = group == null || group.equalsIgnoreCase("none") ? null : group;
         if (g != null && !GROUP.matcher(g).matches()) throw new IllegalArgumentException("Bad group name: " + group);
-        Role nr = new Role(r.id, r.display, g == null ? null : g.toLowerCase(Locale.ROOT), r.priority);
+        Role nr = r.with(r.display, g == null ? null : g.toLowerCase(Locale.ROOT), r.priority, r.access);
         put(nr);
         return nr;
+    }
+
+    public synchronized Role access(String id, String access) {
+        Role r = require(id);
+        String a = access == null ? "" : access.toLowerCase(Locale.ROOT);
+        if (!ACCESS.contains(a)) throw new IllegalArgumentException("Access must be one of " + String.join(", ", ACCESS) + ".");
+        Role nr = r.with(r.display, r.group, r.priority, a);
+        put(nr);
+        return nr;
+    }
+
+    /** "name" or "[Tag] name" when that player is online and has a role. */
+    public String tagged(String name) {
+        if (name == null) return "McGuard";
+        Player p = Bukkit.getPlayerExact(name);
+        Role r = p == null ? null : of(p);
+        return r == null ? name : r.tag() + Text.color("&r ") + name;
     }
 
     public synchronized Role rename(String id, String newId) {
@@ -355,7 +391,7 @@ public final class StaffRoles {
         String nid = validId(newId);
         if (roles.containsKey(nid)) throw new IllegalArgumentException("Role '" + nid + "' already exists.");
         Map<String, Role> m = new LinkedHashMap<>();
-        Role nr = new Role(nid, r.display, r.group, r.priority);
+        Role nr = new Role(nid, r.display, r.group, r.priority, r.access);
         for (Role x : roles.values()) m.put(x.id.equals(r.id) ? nid : x.id, x.id.equals(r.id) ? nr : x);
         roles = Collections.unmodifiableMap(m);
         Map<UUID, String> a = new LinkedHashMap<>(assigned);

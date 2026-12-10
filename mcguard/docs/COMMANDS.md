@@ -1,6 +1,6 @@
 # McGuard command reference
 
-Generated from the plugin's command registry: 258 commands. Aliases: `/mcguard`, `/mcg`, `/anticheat`.
+Generated from the plugin's command registry: 263 commands. Aliases: `/mcguard`, `/mcg`, `/anticheat`.
 
 Levels: **view** = `mcguard.use`, **staff** = `mcguard.staff`, **admin** = `mcguard.admin`. Every command also has its own node `mcguard.command.<path>` (spaces become dots).
 
@@ -117,7 +117,7 @@ Levels: **view** = `mcguard.use`, **staff** = `mcguard.staff`, **admin** = `mcgu
 | `/mcguard alertconfig console [true\|false]` | admin | Also print alerts to the console |
 | `/mcguard alertconfig format [text]` | admin | Alert text; placeholders {player} {check} {detail} {vl} {ping} {trust} |
 
-## roles (20)
+## roles (25)
 
 | Command | Level | What it does |
 |---|---|---|
@@ -134,12 +134,17 @@ Levels: **view** = `mcguard.use`, **staff** = `mcguard.staff`, **admin** = `mcgu
 | `/mcguard role display <role> <display>` | admin | Changes a role's tag text (& colour codes) |
 | `/mcguard role priority <role> <priority>` | admin | Sets which role wins when a player has several (higher wins) |
 | `/mcguard role group <role> <group\|none>` | admin | Links a role to a permission group (LuckPerms group name) |
+| `/mcguard role access <role> <none\|view\|staff\|admin>` | admin | Sets the McGuard access a role grants (view = alerts + view commands) |
+| `/mcguard role refresh` | admin | Re-applies everyone's role now (after LuckPerms changes) |
 | `/mcguard role rename <role> <new-id>` | admin | Renames a role id (keeps assignments) |
 | `/mcguard role defaults` | admin | Restores the default roles (Owner, Admin, Mod, Helper, Trial Helper) |
 | `/mcguard role reload` | admin | Reloads roles.yml |
 | `/mcguard roleconfig enabled [true\|false]` | admin | Turns staff roles on or off |
 | `/mcguard roleconfig chat-tags [true\|false]` | admin | Shows the role tag in front of staff messages in public chat |
 | `/mcguard roleconfig staff-chat-tags [true\|false]` | admin | Shows role tags in /mcguard staffchat and /mcguard staff |
+| `/mcguard roleconfig grant-access [true\|false]` | admin | Gives each role the McGuard access set with /mcguard role access |
+| `/mcguard roleconfig tab-tags [true\|false]` | admin | Shows role tags in the tab list |
+| `/mcguard roleconfig join-tags [true\|false]` | admin | Shows role tags in join and quit messages |
 | `/mcguard roleconfig chat-format [format]` | admin | Where the tag goes in public chat; {tag} is the role's text |
 
 ## punish (20)

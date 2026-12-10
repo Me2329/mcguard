@@ -146,6 +146,9 @@ public final class Settings {
     public final boolean roleChatTags;
     public final boolean roleStaffChatTags;
     public final String roleChatFormat;
+    public final boolean roleGrantAccess;
+    public final boolean roleTabTags;
+    public final boolean roleJoinTags;
 
     private final EnumMap<CheckType, CheckConfig> checks = new EnumMap<>(CheckType.class);
 
@@ -298,6 +301,9 @@ public final class Settings {
         roleStaffChatTags = c.getBoolean("staff-roles.staff-chat-tags", true);
         String fmt = c.getString("staff-roles.chat-format", "{tag} ");
         roleChatFormat = fmt == null || !fmt.contains("{tag}") ? "{tag} " : fmt;
+        roleGrantAccess = c.getBoolean("staff-roles.grant-access", true);
+        roleTabTags = c.getBoolean("staff-roles.tab-tags", true);
+        roleJoinTags = c.getBoolean("staff-roles.join-tags", true);
 
         for (CheckType t : CheckType.values()) {
             checks.put(t, new CheckConfig(t, c.getConfigurationSection("checks." + t.id)));

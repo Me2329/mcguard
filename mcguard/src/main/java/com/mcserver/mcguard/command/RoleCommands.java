@@ -1,6 +1,7 @@
 package com.mcserver.mcguard.command;
 
 import com.mcserver.mcguard.McGuardPlugin;
+import com.mcserver.mcguard.staff.RoleSync;
 import com.mcserver.mcguard.staff.StaffRoles;
 import com.mcserver.mcguard.util.Text;
 import org.bukkit.Bukkit;
@@ -35,7 +36,7 @@ final class RoleCommands {
             if (roles.size() == 0) c.line("No roles. Add one with /mcguard role create <id> <priority> <display>.");
             for (StaffRoles.Role r : roles.list()) {
                 c.line(r.tag() + Text.color(" &7" + r.id + " &8| &7priority &f" + r.priority
-                        + " &8| &7group &f" + (r.group == null ? "none" : r.group)));
+                        + " &8| &7group &f" + (r.group == null ? "none" : r.group) + " &8| &7access &f" + r.access));
             }
         });
 
@@ -47,6 +48,7 @@ final class RoleCommands {
             c.kv("Priority", r.priority);
             c.kv("Group", r.group == null ? "none" : r.group + " (permission group." + r.group + ")");
             c.kv("Permission", r.permission());
+            c.kv("McGuard access", r.access + (r.access.equals("none") ? "" : " (" + String.join(", ", RoleSync.nodes(r.access)) + ")"));
             int online = 0;
             for (Player p : Bukkit.getOnlinePlayers()) {
                 StaffRoles.Role pr = plugin.roles().of(p);
@@ -68,6 +70,7 @@ final class RoleCommands {
             c.header(p.getName());
             c.kv("Role", m.role.tag() + Text.color(" &8(" + m.role.id + ")"));
             c.kv("From", m.source);
+            c.kv("McGuard access granted", plugin.roleSync().granted(p.getUniqueId()));
             c.kv("Chat preview", plugin.chatTag(p).isEmpty() ? "chat tags are off" : plugin.chatTag(p) + "<" + p.getName() + "> hello");
         }, Arg.PLAYER);
 
@@ -162,6 +165,18 @@ final class RoleCommands {
             c.ok("Role " + r.id + (r.group == null ? " is no longer linked to a group." : " now matches group " + r.group + "."));
         }, ROLE, Arg.of("group", "none", "trial-helper", "helper", "mod", "admin", "owner"));
 
+        cmd.add(cat, "role access", "<role> <none|view|staff|admin>", Sub.Level.ADMIN,
+                "Sets the McGuard access a role grants (view = alerts + view commands)", c -> {
+            StaffRoles.Role r = plugin.roles().access(role(c, 0).id, c.req(1, "access level"));
+            c.ok("Role " + r.id + " now grants " + r.access + " access.");
+        }, ROLE, Arg.of("access", "none", "view", "staff", "admin"));
+
+        cmd.add(cat, "role refresh", "", Sub.Level.ADMIN, "Re-applies everyone's role now (after LuckPerms changes)", c -> {
+            plugin.roleSync().clearAll();
+            plugin.roleSync().refreshAll();
+            c.ok("Re-applied roles for " + Bukkit.getOnlinePlayers().size() + " online player(s).");
+        });
+
         cmd.add(cat, "role rename", "<role> <new-id>", Sub.Level.ADMIN, "Renames a role id (keeps assignments)", c -> {
             StaffRoles.Role r = plugin.roles().rename(role(c, 0).id, c.req(1, "new id"));
             c.ok("Role is now " + r.id + " (permission " + r.permission() + ").");
@@ -187,6 +202,12 @@ final class RoleCommands {
                 "Shows the role tag in front of staff messages in public chat");
         Common.setting(cmd, plugin, cat, "roleconfig staff-chat-tags", "staff-roles.staff-chat-tags", Arg.BOOL,
                 "Shows role tags in /mcguard staffchat and /mcguard staff");
+        Common.setting(cmd, plugin, cat, "roleconfig grant-access", "staff-roles.grant-access", Arg.BOOL,
+                "Gives each role the McGuard access set with /mcguard role access");
+        Common.setting(cmd, plugin, cat, "roleconfig tab-tags", "staff-roles.tab-tags", Arg.BOOL,
+                "Shows role tags in the tab list");
+        Common.setting(cmd, plugin, cat, "roleconfig join-tags", "staff-roles.join-tags", Arg.BOOL,
+                "Shows role tags in join and quit messages");
         Common.setting(cmd, plugin, cat, "roleconfig chat-format", "staff-roles.chat-format", Arg.of("format", "{tag}", "&8»&r {tag}"),
                 "Where the tag goes in public chat; {tag} is the role's text");
     }

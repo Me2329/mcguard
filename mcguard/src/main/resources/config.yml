@@ -258,6 +258,12 @@ staff-roles:
   staff-chat-tags: true
   # how the tag is placed in public chat; {tag} is the role's display text
   chat-format: "{tag} "
+  # give each role its McGuard access (access: none|view|staff|admin in roles.yml)
+  grant-access: true
+  # show the role tag in the tab list (TAB and similar plugins override this)
+  tab-tags: true
+  # "[Mod] Alex joined the game" / "left the game"
+  join-tags: true
 
 # =============================================================================
 # Checks

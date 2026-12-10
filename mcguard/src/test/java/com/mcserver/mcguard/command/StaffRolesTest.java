@@ -126,4 +126,44 @@ class StaffRolesTest extends McGuardTestBase {
         assertEquals("[Media]", plain(plugin.roles().get("media").tag()));
         assertEquals(5 + 1, plugin.roles().size());
     }
+
+    @Test
+    void rolesGrantMcGuardAccessAndTabTags() {
+        PlayerMock helper = join("Accessy");
+        assertTrue(!helper.hasPermission("mcguard.use"), "no access before a role");
+        helper.addAttachment(plugin, "group.helper", true);
+        plugin.roleSync().refresh(helper);
+        assertTrue(helper.hasPermission("mcguard.use"), "helpers get view access");
+        assertTrue(helper.hasPermission("mcguard.alerts"));
+        assertTrue(!helper.hasPermission("mcguard.admin"));
+        assertEquals("view", plugin.roleSync().granted(helper.getUniqueId()));
+        assertEquals("[Helper] Accessy", plain(helper.getPlayerListName()));
+
+        assertTrue(console("mcguard role access helper admin"));
+        plugin.roleSync().refresh(helper);
+        assertTrue(helper.hasPermission("mcguard.admin"));
+
+        assertTrue(console("mcguard role access helper none"));
+        assertTrue(console("mcguard roleconfig tab-tags false"));
+        plugin.roleSync().refresh(helper);
+        assertTrue(!helper.hasPermission("mcguard.admin"), "access is taken away again");
+        assertTrue(!helper.hasPermission("mcguard.use"));
+        assertEquals("Accessy", plain(helper.getPlayerListName()));
+        assertEquals(0, plugin.errors());
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void joinAndQuitMessagesShowTheRole() {
+        PlayerMock mod = join("Modder");
+        mod.addAttachment(plugin, "group.mod", true);
+        LegacyChatListener listener = new LegacyChatListener(plugin);
+        org.bukkit.event.player.PlayerJoinEvent e = new org.bukkit.event.player.PlayerJoinEvent(mod, "Modder joined the game");
+        listener.onJoinTag(e);
+        assertEquals("[Mod] Modder joined the game", plain(e.getJoinMessage()));
+        assertTrue(console("mcguard roleconfig join-tags false"));
+        org.bukkit.event.player.PlayerJoinEvent off = new org.bukkit.event.player.PlayerJoinEvent(mod, "Modder joined the game");
+        listener.onJoinTag(off);
+        assertEquals("Modder joined the game", off.getJoinMessage());
+    }
 }

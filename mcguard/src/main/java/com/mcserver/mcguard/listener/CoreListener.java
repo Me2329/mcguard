@@ -25,6 +25,7 @@ public final class CoreListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent e) {
         track(e.getPlayer());
+        plugin.roleSync().refresh(e.getPlayer());
     }
 
     /** Starts tracking a player: on join, and for everyone online after a reload. Player's thread. */
@@ -56,6 +57,7 @@ public final class CoreListener implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         UUID id = p.getUniqueId();
+        plugin.roleSync().forget(id);
         PlayerData d = plugin.players().get(id);
         plugin.stopPlayerTimer(id);
         if (d == null) return;

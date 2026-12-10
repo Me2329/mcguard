@@ -39,6 +39,7 @@ import com.mcserver.mcguard.platform.TaskHandle;
 import com.mcserver.mcguard.platform.TickMonitor;
 import com.mcserver.mcguard.violation.AlertService;
 import com.mcserver.mcguard.violation.PunishmentService;
+import com.mcserver.mcguard.staff.RoleSync;
 import com.mcserver.mcguard.staff.StaffRoles;
 import com.mcserver.mcguard.util.Text;
 import com.mcserver.mcguard.violation.StaffPrefs;
@@ -90,6 +91,8 @@ public class McGuardPlugin extends JavaPlugin {
     private PunishmentService punishments;
     private StaffPrefs staff;
     private StaffRoles roles;
+    private RoleSync roleSync;
+    private long lastRoleSync;
     private ViolationLogger logger;
     private Webhook webhook;
     private BanStore bans;
@@ -147,6 +150,7 @@ public class McGuardPlugin extends JavaPlugin {
         records = new RecordStore(this);
         staff = new StaffPrefs(this);
         roles = new StaffRoles(this);
+        roleSync = new RoleSync(this);
         logger = new ViolationLogger(this);
         webhook = new Webhook(this);
         alerts = new AlertService(this);
@@ -274,6 +278,7 @@ public class McGuardPlugin extends JavaPlugin {
         if (bans != null) bans.save();
         if (firewall != null) firewall.save();
         if (staff != null) staff.save();
+        if (roleSync != null) roleSync.clearAll();
         if (configs != null) configs.saveNow();
         if (ioExecutor != null) {
             ioExecutor.shutdown();
@@ -326,6 +331,10 @@ public class McGuardPlugin extends JavaPlugin {
             if (now - lastSave >= s.saveInterval * 1000L) {
                 lastSave = now;
                 records.saveDirty();
+            }
+            if (now - lastRoleSync >= 5_000L) {
+                lastRoleSync = now;
+                roleSync.refreshAll();
             }
             if (now - lastPrune >= 60_000L) {
                 lastPrune = now;
@@ -441,11 +450,20 @@ public class McGuardPlugin extends JavaPlugin {
     public PunishmentService punishments() { return punishments; }
     public StaffPrefs staff() { return staff; }
     public StaffRoles roles() { return roles; }
+    public RoleSync roleSync() { return roleSync; }
 
     /**
      * The public chat prefix for a player ("" for none): the role tag placed in
      * staff-roles.chat-format, followed by a colour reset. Safe on async threads.
      */
+    /** "[Mod] " style prefix for join/quit messages, or "" when off or no role. */
+    public String joinTag(Player p) {
+        Settings s = settings();
+        if (s == null || roles == null || !s.rolesEnabled || !s.roleJoinTags) return "";
+        StaffRoles.Role r = roles.of(p);
+        return r == null ? "" : r.tag() + Text.color("&r ");
+    }
+
     public String chatTag(Player p) {
         Settings s = settings();
         if (s == null || roles == null || !s.rolesEnabled || !s.roleChatTags) return "";

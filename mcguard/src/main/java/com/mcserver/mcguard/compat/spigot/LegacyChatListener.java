@@ -6,6 +6,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.TabCompleteEvent;
 
 /**
@@ -37,6 +39,22 @@ public final class LegacyChatListener implements Listener {
         } catch (RuntimeException ignored) {
             // another plugin left an invalid format; keep theirs
         }
+    }
+
+    @SuppressWarnings("deprecation") // the String join message is the only API on Spigot
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onJoinTag(PlayerJoinEvent event) {
+        String tag = plugin.joinTag(event.getPlayer());
+        String msg = event.getJoinMessage();
+        if (!tag.isEmpty() && msg != null && !msg.isEmpty()) event.setJoinMessage(tag + msg);
+    }
+
+    @SuppressWarnings("deprecation")
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onQuitTag(PlayerQuitEvent event) {
+        String tag = plugin.joinTag(event.getPlayer());
+        String msg = event.getQuitMessage();
+        if (!tag.isEmpty() && msg != null && !msg.isEmpty()) event.setQuitMessage(tag + msg);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

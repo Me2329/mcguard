@@ -115,13 +115,20 @@ public final class PunishmentService {
         return v == null ? def : v;
     }
 
+    /** The staff member's name with their role tag ("[Mod] Alex"), or McGuard. */
+    private String byTag(String by) {
+        String who = by == null ? "McGuard" : Text.sanitize(by, 48);
+        if (by == null || plugin.roles() == null || !plugin.settings().rolesEnabled) return "&f" + who;
+        return plugin.roles().tagged(who).replace(who, "&f" + who);
+    }
+
     public void kick(Player p, String message, String reason, String by) {
         PlayerData d = plugin.players().get(p.getUniqueId());
         String name = p.getName();
         plugin.scheduler().entity(p, () -> Compat.kick(p, Text.color(message)));
         record(p.getUniqueId(), name, "kick", reason, by, 0L);
         if (plugin.settings().announce) {
-            plugin.alerts().staff("&c" + name + " &7was kicked &8(" + Text.sanitize(reason, 80) + ")", AlertService.PERM_ALERTS);
+            plugin.alerts().staff("&c" + name + " &7was kicked by " + byTag(by) + " &8(" + Text.sanitize(reason, 80) + ")", AlertService.PERM_ALERTS);
         }
         if (d != null) d.lastPunish = System.currentTimeMillis();
     }
@@ -166,7 +173,7 @@ public final class PunishmentService {
         if (!silent && plugin.settings().announce) {
             plugin.alerts().staff("&c" + (name == null ? ip : name) + " &7was banned"
                     + (duration > 0 ? " for &f" + Durations.format(duration) : " &fpermanently")
-                    + " &8(" + Text.sanitize(reason, 80) + ")", AlertService.PERM_ALERTS);
+                    + " &7by " + byTag(by) + " &8(" + Text.sanitize(reason, 80) + ")", AlertService.PERM_ALERTS);
         }
         if (plugin.settings().webhookEnabled && plugin.settings().webhookPunish) {
             plugin.webhook().queue(":hammer: **" + (name == null ? ip : name) + "** banned by " + by

@@ -5,7 +5,7 @@ Server-side anticheat and anti-bot plugin for the whole Bukkit family.
 Purpur, Pufferfish, Folia and their forks (Leaf, hybrids such as Arclight/Mohist).
 No NMS, no ProtocolLib, no client mod: players join with whatever client they have.
 
-📖 **Wiki:** https://mcguard-source-wiki.netlify.app · 📋 **All 258 commands:** [docs/COMMANDS.md](docs/COMMANDS.md)
+📖 **Wiki:** https://mcguard-source-wiki.netlify.app · 📋 **All 263 commands:** [docs/COMMANDS.md](docs/COMMANDS.md)
 
 ---
 
@@ -18,7 +18,7 @@ No NMS, no ProtocolLib, no client mod: players join with whatever client they ha
 | X-ray | ore-ratio + tunnel analysis **and** fake-ore bait that only an X-ray client *or an X-ray resource pack* can see |
 | ESP | live tracking of players aiming at / following targets hidden behind walls |
 | Attacks | live bot/join-flood, ping-flood, packet-flood and network-saturation detection, automatic attack mode, temporary firewall, incident history |
-| Commands | **258** subcommands (was 6), with typo-tolerant values (`flase`, `ture`, `on`, `no`…) |
+| Commands | **263** subcommands (was 6), with typo-tolerant values (`flase`, `ture`, `on`, `no`…) |
 | Who is checked | `/mcguard applies to op false` style targeting for ops, staff, creative, flight, Bedrock, per check and per player |
 | Staff roles | Owner / Admin / Mod / Helper / Trial Helper (and your own) shown as tags in public chat and staff chat, matched from LuckPerms groups |
 | Compatibility | proven by an automated link check against 18 server APIs (see below) |
@@ -130,7 +130,14 @@ The default roles are **Owner, Admin, Mod, Helper and Trial Helper**. They live 
 * **Permission**: `mcguard.role.<id>`.
 * **Command**: `/mcguard role assign Steve trial-helper`.
 
-Being op does not give a role. Manage roles in-game:
+Being op does not give a role. Each role also:
+
+* **grants McGuard access**: Trial Helper and Helper get `view` (alerts + view commands), Mod gets `staff`,
+  Admin and Owner get `admin`. Change it with `/mcguard role access <role> <none|view|staff|admin>`.
+* **shows in the tab list** (`[Mod] Alex`) and in **join/quit messages** (`[Mod] Alex joined the game`).
+* **shows in punishment notices**: `Steve was banned by [Mod] Alex`.
+
+LuckPerms group changes apply within 5 seconds, no relog needed. Manage roles in-game:
 
 | Command | |
 |---|---|
@@ -138,7 +145,8 @@ Being op does not give a role. Manage roles in-game:
 | `/mcguard role create <id> <priority> <display>` | e.g. `role create builder 30 &d[Builder]` |
 | `/mcguard role display\|priority\|group\|rename\|delete <role> …` | edit a role |
 | `/mcguard role preview <role>` | show how the tag looks in chat |
-| `/mcguard roleconfig chat-tags false` | stop McGuard from adding tags to public chat |
+| `/mcguard role access <role> <level>` / `role refresh` | McGuard access per role / re-apply now |
+| `/mcguard roleconfig chat-tags\|tab-tags\|join-tags\|grant-access false` | turn a part off |
 
 The tag is added last, on top of whatever format your chat plugin uses. If
 LuckPerms prefixes already show through EssentialsX Chat or another chat plugin,
